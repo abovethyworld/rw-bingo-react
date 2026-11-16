@@ -84,6 +84,28 @@ function TimelineBar({ tl, setTl }) {
   );
 }
 
+function SinceBanner({ d, live }) {
+  const [note, setNote] = useState(null);
+  useEffect(() => {
+    if (!live || !d || !d.SHEET) return;
+    try {
+      const marks = d.SHEET.marks.reduce((a, m) => a + (m ? m.length : 0), 0);
+      const claims = (d.claims || []).length;
+      const prev = JSON.parse(localStorage.getItem('rw-seen') || 'null');
+      if (prev && (marks > prev.marks || claims > prev.claims)) {
+        const parts = [];
+        if (marks > prev.marks) parts.push(`${marks - prev.marks} tile${marks - prev.marks > 1 ? 's' : ''} marked`);
+        if (claims > prev.claims) parts.push(`${claims - prev.claims} drop${claims - prev.claims > 1 ? 's' : ''} logged`);
+        setNote({ txt: parts.join(' · '), when: prev.at });
+      }
+      localStorage.setItem('rw-seen', JSON.stringify({ marks, claims, at: Date.now() }));
+    } catch { /* private mode etc. */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live]);
+  if (!note) return null;
+  return <div className="note-bar since">👋 Since you last looked ({fmtTime(note.when)}): {note.txt}. <button className="linklike" onClick={() => setNote(null)}>Dismiss</button></div>;
+}
+
 export default function App() {
   const { data: d, live, error } = useTrackerData();
   const { players: wom, failed: womFailed } = useWom();
@@ -94,6 +116,8 @@ export default function App() {
   const [playerName, setPlayerName] = useState(null);
   const [tl, setTl] = useState({ active: false, playing: false, pos: 0, speed: 'normal' });
   const [flash, setFlash] = useState(new Set());
+  const [nowTick, setNowTick] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNowTick(Date.now()), 1000); return () => clearInterval(id); }, []);
   const prevDone = useRef(null);
 
   const cutoff = tl.active ? START + tl.pos : null;
@@ -132,6 +156,17 @@ export default function App() {
     return () => clearInterval(id);
   }, [tl.playing, tl.speed]);
 
+  const clocks = (() => {
+    const next = live && d.UPDATED ? d.UPDATED + 15 * 60000 : null;
+    const left = END - Date.now();
+    const fd = (ms) => {
+      if (ms <= 0) return null;
+      const s = Math.floor(ms / 1000), dd = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+      return dd > 0 ? `${dd}d ${hh}h` : hh > 0 ? `${hh}h ${mm}m` : `${mm}:${String(ss).padStart(2, '0')}`;
+    };
+    return { next: next ? fd(next - nowTick) : null, left: fd(left) };
+  })();
+
   const onPlayer = (name) => {
     const p = (d.PEOPLE || []).find((x) => x.n === name || x.r === name);
     setPlayerName(p ? p.n : name);
@@ -147,6 +182,7 @@ export default function App() {
         <div className="hero-txt">
           <TitleTarget />
           <div className="hero-sub">Day {day} of 9 · Nov 14 – Nov 22 · {live ? 'Updated ' + fmtTime(d.UPDATED) : 'Showing snapshot'}</div>
+          <div className="hero-clocks">{clocks.next && <span>⏳ Next update in {clocks.next}</span>}{clocks.left && <span>🏁 Event ends in {clocks.left}</span>}</div>
         </div>
         <div className="hero-btns">
           <button className="pill" onClick={() => setView('proof')}>📸 Proof</button>
@@ -155,6 +191,7 @@ export default function App() {
         </div>
       </header>
       <NpcLayer />
+      <SinceBanner d={d} live={live} />
       {error && !live && <div className="note-bar">{error}</div>}
       {cutoff != null && <div className="note-bar replay">🕘 Replaying {fmtTime(cutoff, true)} — every view is showing the board as it was then. Drops and counts are exact; XP/EHB/EHP are team-pace scaled.</div>}
       <nav className="tabs" aria-label="Tracker sections">
