@@ -300,3 +300,76 @@ Chrome reports no hover/pointer at all, so the computed body cursor
 reads `auto` there even though the `--weapon-cursor` variable is set and
 swapping; the cursor rule itself is in the built CSS behind
 `(hover:hover) and (pointer:fine)`, which a real desktop satisfies.
+
+## Training dummy (Nov 16, 2026)
+
+The last queued toy (Gavin: "Find a object to put somewhere on the
+screen. But after everything else"). `src/dummy.jsx`, rendered by App on
+every tab; the attack plumbing is shared with the tiles — `weapons.js`
+gained a `performAttack` core under `spawnAttack`, a `spawnDummyAttack`
+wrapper, and a `koEffects` export (36-particle burst + light flash +
+shake, the source design's KO call sites).
+
+**Art.** The OSRS Wiki's `Training dummy.png` — the Combat Training
+Camp dummy: a sandbag dummy hanging from a wooden gallows stand, full
+transparent render, nothing cropped. Bundled locally as
+`public/training-dummy.png`, resized to 161×372 (display is 124px tall
+on desktop, 84px on phones, so ~3x headroom).
+
+**Placement.** Fixed bottom-right corner (safe-area aware), z-index 900
+— above page content, below the modal layer (2000) and lightbox (3000).
+The root and wrap are pointer-events:none; only the dummy's own box
+(and its ✕) takes clicks, everything around it passes through. It sits
+outside `<main>`, so the attack screen shake never moves it. On a 390px
+phone the replay bar is at the top of the screen (sticky) and the dummy
+at the bottom — the headless check asserts their boxes never intersect
+and that the replay play button is the topmost element at its centre,
+so no raised offset was needed on small screens.
+
+**Behaviour** (the NHFC treatment, mapped to a dummy on a stand):
+- 99 HP. HP bar above the dummy in the source style (red track #c00000,
+  green fill #00c800, 1px black border), appears on the first hit,
+  hides 4s after the last one.
+- Clicking (or tapping) the dummy attacks with the current cursor
+  weapon — same table, rolls and sounds as tile attacks — and rolls the
+  next weapon, swapping the cursor. Multi-hit weapons behave as on
+  tiles (DDS/gmaul pairs together, claws 2 + 2 after 600ms). Damage
+  lands per batch through an `onBatch` hook; a dummy knocked to 0
+  mid-spec still takes the rest of the spec and only dies on the last
+  batch, like in game.
+- Hitsplats in the same 4 slots on the dummy (centre, above,
+  lower-left, lower-right), same classes (miss blue 0, normal, max,
+  m73 at 1600ms). Bursts, gold flash and shake follow the tile rules.
+- Hurt flash: the dummy image flashes bright for the same ~95ms the
+  tiles flash (a brightness filter instead of the tiles' white overlay,
+  since the dummy is a picture, not a flat cell).
+- Knockback wobble: a spring (k=140, damping 7) on the dummy's
+  rotation, transform-origin at the base of the stand. Impulse grows
+  with the batch's damage and points away from the side clicked, so it
+  rocks on its stand and settles in about a second. No dragging.
+- Death: at 0 HP the dummy bursts (36 particles), flashes, tips over
+  (rotates to lying while fading) and respawns 1.5s later, dropping back
+  in at full 99 HP. A "KO'd: N" counter sits under it and persists in
+  localStorage (`rw-dummy-kos`); HP itself is per-visit.
+- A small ✕ hides the dummy; hidden persists (`rw-dummy-hidden`) and a
+  "Dummy" pill in the HTML header-pill styling appears in the same
+  corner to bring it back.
+- Touch taps attack too (splats + HP, no shake). Reduced motion: the
+  dummy is a static picture — clicks do nothing at all, no damage, no
+  sound, no cursor swap.
+- Dummy state never touches any data view; it reads nothing from the
+  tracker data.
+
+**Verification (headless Chrome on muse-vm).** Parity 20/20 and icons
+49/49 still pass; 29 dummy-specific checks pass, zero console errors
+anywhere. Desktop: dummy fully on screen bottom-right at 124px, click
+produces a splat + HP drop + visible HP bar, no modal opens, cursor
+variable set. With Math.random stubbed (every hit a 22-damage whip
+hit): HP reads 77/55/33/11 across four clicks, the fifth kills —
+KO'd: 1, dead class on, respawn at 99 HP ~1.5s later; ✕ swaps to the
+pill, the hidden state survives a reload, the pill restores the dummy
+with the KO count kept. Phone 390px: dummy at 84px, no replay-bar
+overlap, play button topmost at its centre, bottom-left of the screen
+not covered, tap attacks and drops HP, no horizontal overflow.
+Screenshots: `style-match-shots/dummy-desktop.png` and
+`style-match-shots/dummy-phone.png`.
