@@ -15,9 +15,10 @@ const BASE = import.meta.env.BASE_URL;
 const MAX_HP = 99;
 
 const LINES_HURT = ['Owchie', 'It make me upset', 'this is not fair', 'But wehy', 'Wtf',
-  'Am i beign detained', 'Explain yourself', 'Y safe bro', 'Abuse of power'];
+  'Am i beign detained', 'Explain yourself', 'Y safe bro', 'Abuse of power',
+  'You dont wanna mess with my mate'];
 const LINES_BIG = ['I tick eat those'];
-const LINES_LOW = ['Call it a draw?', 'Dsafespot here', "I'm ready to die haha"];
+const LINES_LOW = ['Call it a draw?', 'Dsafespot here', "I'm ready to die haha", "It's level 500"];
 const LINES_KO = ['I got pet', 'Coal for u'];
 const LINE_BACK = 'I came to tank u';
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
