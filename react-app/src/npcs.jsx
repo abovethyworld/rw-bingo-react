@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { spawnDummyAttack, koEffects, reducedMotion } from './weapons.js';
 
 // Attackable NPCs and the clickable title, replacing the old training
-// dummy at Gavin's direction (Nov 16): a Varrock guard, a Falador guard
-// (white knight) and the Lumbridge man. On wide screens they stand in
+// dummy at Gavin's direction (Nov 16): a Varrock guard (the wiki Guard
+// page's Varrock variant), the Lumbridge man, a cow and a goblin. The
+// cow idles and the guard does the crab dance. On wide screens they stand in
 // fixed rails down the left and right edges; on anything narrower they
 // move into a strip under the header so phones keep them too. The bingo
 // title at the top is a target as well. Every target runs the same
@@ -118,7 +119,7 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
     setHpOn(true);
     clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => setHpOn(false), 4000);
-    if (total > 0) wobble(clickDir.current * (26 + total * 4.2));
+    if (total > 0 && !reducedMotion()) wobble(clickDir.current * (26 + total * 4.2));
     if (next <= 0 && last) { die(); return; }
     if (total > 0) {
       if (hits.some((d) => d >= 73) || total >= 45) showOh(pick(LINES_BIG), 'big', true);
@@ -128,7 +129,7 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
   };
 
   const attack = (clientX) => {
-    if (deadRef.current || reducedMotion()) return;
+    if (deadRef.current) return;
     const fig = figRef.current, wrap = wrapRef.current;
     if (!fig || !wrap) return;
     const r = fig.getBoundingClientRect();
@@ -145,7 +146,7 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
       <div ref={figRef} role="button" tabIndex={0}
         className={'tgt-fig ' + figClassName + (dead ? ' dead' : '') + (spawning ? ' spawn' : '')}
         aria-label={`Attack the ${name}, ${hp} of ${MAX_HP} HP`}
-        onClick={(e) => attack(e.clientX)}
+        onPointerDown={(e) => attack(e.clientX)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attack(null); } }}>
         <span className="tgt-wob" ref={wobRef}>{children}</span>
       </div>
@@ -164,9 +165,10 @@ export function TitleTarget() {
 }
 
 const NPCS = [
-  { id: 'varrock', name: 'Varrock guard', src: 'npc-varrock.png', side: 'left' },
+  { id: 'varrock', name: 'Varrock guard', src: 'npc-varrock.png', side: 'left', anim: 'anim-crab' },
   { id: 'man', name: 'Lumbridge man', src: 'npc-man.png', side: 'left' },
-  { id: 'falador', name: 'Falador guard', src: 'npc-falador.png', side: 'right' },
+  { id: 'cow', name: 'cow', src: 'npc-cow.png', side: 'right', anim: 'anim-cow', figCls: 'tgt-fig-cow' },
+  { id: 'goblin', name: 'goblin', src: 'npc-goblin.png', side: 'right' },
 ];
 
 export function NpcLayer() {
@@ -179,8 +181,9 @@ export function NpcLayer() {
     return () => mq.removeEventListener('change', f);
   }, []);
   const render = (n) => (
-    <AttackTarget key={n.id} id={n.id} name={n.name} className="tgt-npc" figClassName="tgt-fig-npc">
-      <img className="tgt-img" src={BASE + n.src} alt="" draggable="false" />
+    <AttackTarget key={n.id} id={n.id} name={n.name} className="tgt-npc"
+      figClassName={'tgt-fig-npc' + (n.figCls ? ' ' + n.figCls : '')}>
+      <img className={'tgt-img' + (n.anim ? ' ' + n.anim : '')} src={BASE + n.src} alt="" draggable="false" />
     </AttackTarget>
   );
   if (wide) {

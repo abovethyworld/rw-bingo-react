@@ -279,6 +279,7 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 @keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001s !important;transition-duration:.001s !important}
+  .tgt-oh{animation:none !important;opacity:1}
 }
 @media(max-width:700px){.map-el{height:340px}}
 @media(max-width:640px){
@@ -365,7 +366,7 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 /* Attackable targets (npcs.jsx): the guards, the man, and the title.
    Same treatment the training dummy had, generalized. */
 .tgt-wrap{position:relative;pointer-events:none}
-.tgt-fig{pointer-events:auto;position:relative;display:block;padding:0;background:none;border:none;transform-origin:50% 100%;cursor:pointer}
+.tgt-fig{pointer-events:auto;position:relative;display:block;padding:0;background:none;border:none;transform-origin:50% 100%;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .tgt-wob{display:block;width:100%;height:100%;transform-origin:50% 100%;will-change:transform}
 .tgt-img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;filter:drop-shadow(0 5px 6px rgba(0,0,0,.55))}
 .tgt-fig.hurt .tgt-img{filter:brightness(2.4) drop-shadow(0 5px 6px rgba(0,0,0,.55))}
@@ -385,6 +386,12 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 .tgt-fig-npc{width:62px;height:148px;margin:0 auto}
 .npc-strip{display:flex;justify-content:center;gap:38px;flex-wrap:wrap;padding:12px 0 0}
 .npc-strip .tgt-fig-npc{width:42px;height:100px}
+.tgt-fig-cow{width:110px;height:92px}
+.npc-strip .tgt-fig-cow{width:82px;height:66px}
+@keyframes cowidle{0%,100%{transform:translateY(0) rotate(0deg)}25%{transform:translateY(2px) rotate(.7deg)}50%{transform:translateY(0) rotate(0deg)}75%{transform:translateY(3px) rotate(-.6deg)}}
+.anim-cow{animation:cowidle 3.8s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes crabdance{0%,100%{transform:translateX(0) translateY(0) rotate(0deg)}12%{transform:translateX(-8px) translateY(-3px) rotate(-4deg)}25%{transform:translateX(-10px) translateY(0) rotate(-2deg)}38%{transform:translateX(-3px) translateY(-4px) rotate(0deg)}50%{transform:translateX(3px) translateY(0) rotate(2deg)}62%{transform:translateX(9px) translateY(-3px) rotate(4deg)}75%{transform:translateX(10px) translateY(0) rotate(2deg)}88%{transform:translateX(3px) translateY(-3px) rotate(0deg)}}
+.anim-crab{animation:crabdance 1.2s ease-in-out infinite;transform-origin:50% 100%}
 .osrs-title{color:#ffd21f;text-shadow:2px 2px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 3px 0 rgba(0,0,0,.55)}
 .tgt-title .tgt-hp{width:150px}
 .tgt-fig-title{width:auto;height:auto}
