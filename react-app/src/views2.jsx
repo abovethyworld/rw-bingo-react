@@ -112,7 +112,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
     map.setView([9664, 2496], -1);
     TILES.forEach((t, i) => {
       const p = MAP_POS[i]; if (!p) return;
-      const icon = L.divIcon({ className: 'map-node', iconSize: [40, 40], iconAnchor: [20, 20], html: `<div class="node-badge">${t.img ? `<img src="${asset(t.img)}" alt="">` : ''}</div>` });
+      const icon = L.divIcon({ className: 'map-node', iconSize: [34, 42], iconAnchor: [17, 42], html: `<div class="node-pin"><div class="node-pin-body">${t.img ? `<img src="${asset(t.img)}" alt="">` : ''}</div></div>` });
       const mk = L.marker(latLng(p[0], p[1]), { icon, title: t.t }).addTo(map);
       mk.on('click', () => onTile(i));
     });
@@ -125,43 +125,62 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // day tours: staggered third of people advance every 5s; bubbles cycle 4.5s
-  useEffect(() => { const id = setInterval(() => setTick((t) => t + 1), 5000); return () => clearInterval(id); }, []);
+  // day tours: everyone with a route travels it stop by stop, staggered
+  // by person, resting at their current tile for 2 beats between loops;
+  // one beat every 4s and the markers glide (CSS transition), so the map
+  // is always travelling. Bubbles cycle 4.5s.
+  useEffect(() => { const id = setInterval(() => setTick((t) => t + 1), 4000); return () => clearInterval(id); }, []);
   useEffect(() => { const id = setInterval(() => setBubbleStart((b) => b + 5), 4500); return () => clearInterval(id); }, []);
 
   useEffect(() => {
     const map = mapRef.current, layer = peopleRef.current, stacks = stackRef.current;
     if (!map || !layer) return;
-    layer.clearLayers(); if (stacks) stacks.clearLayers();
+    if (stacks) stacks.clearLayers();
     const bubblePeople = d.PEOPLE.map((p, i) => ({ p, i })).filter(({ p }) => p.b);
     const showBubble = new Set();
     if (bubblePeople.length) for (let k = 0; k < Math.min(5, bubblePeople.length); k++) showBubble.add(bubblePeople[(bubbleStart + k) % bubblePeople.length].i);
     const byTile = {};
     const placed = d.PEOPLE.map((p, i) => {
       let tile = personTile(p);
-      if (cutoff == null && p.rt && p.rt.length >= 2 && i % 3 === tick % 3) tile = p.rt[tick % p.rt.length];
-      else if (cutoff == null && p.rt && p.rt.length >= 2) tile = p.rt[0];
+      if (cutoff == null && p.rt && p.rt.length >= 2) {
+        const idx = (tick + i) % (p.rt.length + 2);
+        if (idx < p.rt.length) tile = p.rt[idx];
+      }
       const key = tile == null ? -1 : tile;
       const k = byTile[key] || 0; byTile[key] = k + 1;
       return { p, i, tile, k };
     });
     const stacked = zoom < 0;
     const counts = {}; placed.forEach((x) => { counts[x.tile] = (counts[x.tile] || 0) + 1; });
+    // Persistent markers: a person's marker is created once and then
+    // glides with setLatLng (the .pfp-wrap CSS transition does the
+    // walking); the icon is only rebuilt when its bubble/focus changes.
+    const mks = layer._mk || (layer._mk = new Map());
+    const seen = new Set();
     placed.forEach(({ p, i, tile, k }) => {
       if (stacked && counts[tile] >= 4 && k >= 3) return;
+      seen.add(i);
       const base = tile >= 0 && MAP_POS[tile] ? MAP_POS[tile] : REST;
       const off = slotPx(k);
       const pt = map.project(latLng(base[0], base[1]), map.getZoom());
       const ll = map.unproject([pt.x + off[0], pt.y + off[1]], map.getZoom());
-      const bubble = showBubble.has(i) && p.b ? `<span class="pfp-bubble show">${p.b}</span>` : '';
-      const icon = L.divIcon({
+      const iconKey = (showBubble.has(i) ? 'b' : '') + '|' + (focus === i ? 'f' : '') + '|' + p.av + '|' + p.tm;
+      const makeIcon = () => L.divIcon({
         className: 'pfp-wrap' + (focus === i ? ' focus' : ''), iconSize: [40, 40], iconAnchor: [20, 20],
-        html: `<div class="pfp" style="border-color:${TEAMS[p.tm].color}"><img src="${p.av}" alt="">${bubble}</div>`,
+        html: `<div class="pfp" style="border-color:${TEAMS[p.tm].color}"><img src="${p.av}" alt="">${showBubble.has(i) && p.b ? `<span class="pfp-bubble show">${p.b}</span>` : ''}</div>`,
       });
-      const mk = L.marker(ll, { icon, title: p.n });
-      mk.on('click', () => onPerson && onPerson(p.n));
-      mk.addTo(layer);
+      const rec = mks.get(i);
+      if (!rec) {
+        const mk = L.marker(ll, { icon: makeIcon(), title: p.n });
+        mk.on('click', () => onPerson && onPerson(p.n));
+        mk.addTo(layer);
+        mks.set(i, { mk, iconKey });
+      } else {
+        rec.mk.setLatLng(ll);
+        if (rec.iconKey !== iconKey) { rec.mk.setIcon(makeIcon()); rec.iconKey = iconKey; }
+      }
     });
+    for (const [i, rec] of mks) if (!seen.has(i)) { layer.removeLayer(rec.mk); mks.delete(i); }
     if (stacks && stacked) {
       Object.keys(counts).forEach((tk) => {
         if (counts[tk] < 4 || +tk < 0 || !MAP_POS[tk]) return;
@@ -173,10 +192,10 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       });
     }
     const rest = d.PEOPLE.filter((p) => p.t === -1);
-    if (rest.length && !stacked) {
+    if (rest.length && !stacked && stacks) {
       const pt = map.project(latLng(REST[0], REST[1]), map.getZoom());
       const ll = map.unproject([pt.x + 60, pt.y], map.getZoom());
-      L.marker(ll, { icon: L.divIcon({ className: 'stack-chip', iconSize: [30, 30], iconAnchor: [15, 15], html: `<div class="chip-n" title="${rest.map((p) => p.n).join(', ')}">💤 ${rest.length}</div>` }) }).addTo(layer);
+      L.marker(ll, { icon: L.divIcon({ className: 'stack-chip', iconSize: [30, 30], iconAnchor: [15, 15], html: `<div class="chip-n" title="${rest.map((p) => p.n).join(', ')}">💤 ${rest.length}</div>` }) }).addTo(stacks);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d, tick, bubbleStart, zoom, cutoff, focus]);
@@ -202,7 +221,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
           <span className="legend">{TEAMS.map((tm, ti) => <span key={ti}><img className="cc-ico" src={asset(['assets/cc-buying.png', 'assets/cc-unpossible.png', 'assets/cc-2b.png'][ti])} alt="" />{tm.name}</span>)}</span>
         </div>
         <div ref={ref} className="map-el" />
-        <p className="mut small">Tokens sit on the tile each player is working. Screenshot drops move a token to that tile. A third of the map tours through each player's day every few seconds.</p>
+        <p className="mut small">Pins are tiles, round tokens are people. Tokens sit on the tile each player is working, and everyone travels their day's route stop by stop, gliding across the map, then rests on their current tile before setting off again.</p>
       </section>
     </div>
   );

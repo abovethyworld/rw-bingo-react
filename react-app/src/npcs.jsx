@@ -138,7 +138,7 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
   };
 
   return (
-    <div className={'tgt-wrap ' + className}>
+    <div ref={wrapRef} className={'tgt-wrap ' + className}>
       {oh && <div key={oh.k} className={'tgt-oh ' + oh.cls} aria-hidden="true">{oh.text}</div>}
       <div className={'tgt-hp' + (hpOn && !dead ? ' on' : '')} aria-hidden="true">
         <i style={{ width: (hp / MAX_HP) * 100 + '%' }} />
