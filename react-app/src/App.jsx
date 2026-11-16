@@ -4,7 +4,7 @@ import { useTrackerData, useWom } from './data.js';
 import { asset, dayOf9, doneAt, fmtTime, liveDone, tlFac } from './lib.js';
 import { ErrorBoundary, Lightbox, TileModal, useScrollLock } from './components.jsx';
 import { soundEnabled, setSoundEnabled } from './weapons.js';
-import { TrainingDummy } from './dummy.jsx';
+import { NpcLayer, TitleTarget } from './npcs.jsx';
 import { Overview, TeamView, EhbView, MvpView, CaptainView, ChaseView } from './views1.jsx';
 import { ProgressView, MapView, ProofView, MineView } from './views2.jsx';
 import { FeedView, CompareView, PlayerView, RaceView } from './extras.jsx';
@@ -145,7 +145,7 @@ export default function App() {
       <header className="hero">
         <img className="hero-banner" src={asset('assets/rw-banner.jpg')} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div className="hero-txt">
-          <h1>Raven's Watch · Fall Bingo 2026</h1>
+          <TitleTarget />
           <div className="hero-sub">Day {day} of 9 · Nov 14 – Nov 22 · {live ? 'Updated ' + fmtTime(d.UPDATED) : 'Showing snapshot'}</div>
         </div>
         <div className="hero-btns">
@@ -154,6 +154,7 @@ export default function App() {
           <button className="pill" onClick={() => { const on = !sound; setSound(on); setSoundEnabled(on); }}>{sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
         </div>
       </header>
+      <NpcLayer />
       {error && !live && <div className="note-bar">{error}</div>}
       {cutoff != null && <div className="note-bar replay">🕘 Replaying {fmtTime(cutoff, true)} — every view is showing the board as it was then. Drops and counts are exact; XP/EHB/EHP are team-pace scaled.</div>}
       <nav className="tabs" aria-label="Tracker sections">
@@ -182,7 +183,6 @@ export default function App() {
         <div>Raven's Watch · Fall Bingo 2026</div>
         <div className="mut small">XP, KC, EHP and EHB progress comes from the event's Wise Old Man competition. Drop tiles and the items table come from the clan's drop log sheet. React mirror — the HTML tracker stays the live original.</div>
       </footer>
-      <TrainingDummy />
       {tile != null && <TileModal d={viewData} idx={tile} doneSets={doneSets} cutoff={cutoff} facs={facs} onClose={() => setTile(null)} onPlayer={onPlayer} />}
       {rules && <RulesModal onClose={() => setRules(false)} />}
       <Lightbox />

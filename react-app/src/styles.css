@@ -361,3 +361,30 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
   .dummy-x{right:-10px}
   .dummy-pill{right:calc(10px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom))}
 }
+
+/* Attackable targets (npcs.jsx): the guards, the man, and the title.
+   Same treatment the training dummy had, generalized. */
+.tgt-wrap{position:relative;pointer-events:none}
+.tgt-fig{pointer-events:auto;position:relative;display:block;padding:0;background:none;border:none;transform-origin:50% 100%;cursor:pointer}
+.tgt-wob{display:block;width:100%;height:100%;transform-origin:50% 100%;will-change:transform}
+.tgt-img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;filter:drop-shadow(0 5px 6px rgba(0,0,0,.55))}
+.tgt-fig.hurt .tgt-img{filter:brightness(2.4) drop-shadow(0 5px 6px rgba(0,0,0,.55))}
+.tgt-fig.hurt .osrs-title{filter:brightness(1.7)}
+.tgt-fig.dead{animation:dummyfall .5s ease-in forwards;pointer-events:none}
+.tgt-fig.spawn{animation:dummyspawn .45s ease-out}
+.tgt-hp{position:absolute;left:50%;top:-14px;transform:translateX(-50%);width:58px;height:8px;background:#c00000;border:1px solid #000;opacity:0;transition:opacity .3s;pointer-events:none;z-index:8}
+.tgt-hp i{display:block;height:100%;background:#00c800;transition:width .2s}
+.tgt-hp.on{opacity:1}
+.tgt-ko{text-align:center;margin-top:4px;font-size:11px;font-weight:800;color:var(--mut);pointer-events:none}
+.tgt-oh{position:absolute;right:-4px;bottom:calc(100% + 18px);white-space:nowrap;color:#ff0;font-weight:900;font-size:15px;text-align:right;text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000,0 2px 0 #000;pointer-events:none;z-index:10;animation:ohpop 2s ease-out forwards}
+.tgt-oh.big{animation:ohpop 2s ease-out forwards,ohshake .3s ease-in-out}
+.tgt-oh.ko{font-size:17px}
+.npc-rail{position:fixed;top:50%;transform:translateY(-50%);z-index:900;display:flex;flex-direction:column;gap:34px;pointer-events:none}
+.npc-rail.left{left:12px}
+.npc-rail.right{right:12px}
+.tgt-fig-npc{width:62px;height:148px;margin:0 auto}
+.npc-strip{display:flex;justify-content:center;gap:38px;flex-wrap:wrap;padding:12px 0 0}
+.npc-strip .tgt-fig-npc{width:42px;height:100px}
+.osrs-title{color:#ffd21f;text-shadow:2px 2px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 3px 0 rgba(0,0,0,.55)}
+.tgt-title .tgt-hp{width:150px}
+.tgt-fig-title{width:auto;height:auto}

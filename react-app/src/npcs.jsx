@@ -1,19 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { spawnDummyAttack, koEffects, reducedMotion } from './weapons.js';
 
-// The training dummy: a screen toy in the bottom-right corner, on every
-// tab. It takes attacks from the rotating weapon cursor with the full
-// treatment — 99 HP, a red/green HP bar, hitsplats in the 4 slots, a
-// hurt flash, a knockback wobble on its stand, and death + respawn.
-// HP is per-visit; the KO count and the hidden state persist in
-// localStorage. Art: the OSRS Wiki's "Training dummy.png" render (the
-// Combat Training Camp dummy), bundled in public/.
+// Attackable NPCs and the clickable title, replacing the old training
+// dummy at Gavin's direction (Nov 16): a Varrock guard, a Falador guard
+// (white knight) and the Lumbridge man. On wide screens they stand in
+// fixed rails down the left and right edges; on anything narrower they
+// move into a strip under the header so phones keep them too. The bingo
+// title at the top is a target as well. Every target runs the same
+// treatment as the dummy did: rotating weapon cursor, 99 HP, HP bar,
+// 4-slot hitsplats, hurt flash, knockback wobble, death + respawn, and
+// overhead lines from the classic PK memes. KO counts persist per
+// target in localStorage; the man's count inherits the old dummy total.
 const BASE = import.meta.env.BASE_URL;
 const MAX_HP = 99;
 
-// Overhead lines, straight from the classic PK meme screenshots Gavin
-// sent over (spellings kept exactly as the memes have them). The dummy
-// is the one getting hit, so it gets the victim's lines.
 const LINES_HURT = ['Owchie', 'It make me upset', 'this is not fair', 'But wehy', 'Wtf',
   'Am i beign detained', 'Explain yourself', 'Y safe bro', 'Abuse of power'];
 const LINES_BIG = ['I tick eat those'];
@@ -25,17 +25,17 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 function lsGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 
-export function TrainingDummy() {
-  const [hidden, setHidden] = useState(() => lsGet('rw-dummy-hidden') === '1');
+export function AttackTarget({ id, name, className = '', figClassName = '', showKo = true, children }) {
   const [hp, setHp] = useState(MAX_HP);
-  const [kos, setKos] = useState(() => parseInt(lsGet('rw-dummy-kos') || '0', 10) || 0);
+  const [kos, setKos] = useState(() => {
+    const own = lsGet('rw-ko-' + id);
+    const seed = own != null ? own : (id === 'man' ? lsGet('rw-dummy-kos') : null);
+    return parseInt(seed || '0', 10) || 0;
+  });
   const [dead, setDead] = useState(false);
   const [spawning, setSpawning] = useState(false);
   const [hpOn, setHpOn] = useState(false);
   const [oh, setOh] = useState(null);
-  const ohTimer = useRef(0);
-  const ohAt = useRef(0);
-  const ohKey = useRef(0);
   const wrapRef = useRef(null);
   const figRef = useRef(null);
   const wobRef = useRef(null);
@@ -43,6 +43,9 @@ export function TrainingDummy() {
   const deadRef = useRef(false);
   const hideTimer = useRef(0);
   const respawnTimer = useRef(0);
+  const ohTimer = useRef(0);
+  const ohAt = useRef(0);
+  const ohKey = useRef(0);
   const wob = useRef({ a: 0, v: 0, raf: 0 });
   const clickDir = useRef(1);
 
@@ -53,9 +56,6 @@ export function TrainingDummy() {
     if (wob.current.raf) cancelAnimationFrame(wob.current.raf);
   }, []);
 
-  // Show an overhead line for about two seconds, like in game. A fresh
-  // line does not stomp one that just appeared unless it is a big hit
-  // or the KO line.
   const showOh = (text, cls, force) => {
     const now = performance.now();
     if (!force && now - ohAt.current < 500) return;
@@ -66,9 +66,6 @@ export function TrainingDummy() {
     ohTimer.current = setTimeout(() => setOh(null), 2000);
   };
 
-  // Knockback wobble: a spring on the dummy's rotation, anchored at the
-  // base of the stand. Impulse grows with the batch's total damage; the
-  // spring (k=140, damping 7) rocks it back to rest in about a second.
   const wobble = (impulse) => {
     const w = wob.current;
     w.v = Math.max(-230, Math.min(230, w.v + impulse));
@@ -97,8 +94,8 @@ export function TrainingDummy() {
     if (wobRef.current) wobRef.current.style.transform = '';
     koEffects(wrapRef.current);
     showOh(pick(LINES_KO), 'ko', true);
-    const n = (parseInt(lsGet('rw-dummy-kos') || '0', 10) || 0) + 1;
-    lsSet('rw-dummy-kos', String(n));
+    const n = (parseInt(lsGet('rw-ko-' + id) || '0', 10) || 0) + 1;
+    lsSet('rw-ko-' + id, String(n));
     setKos(n);
     respawnTimer.current = setTimeout(() => {
       hpRef.current = MAX_HP;
@@ -111,8 +108,6 @@ export function TrainingDummy() {
     }, 1500);
   };
 
-  // Damage lands per batch. A dummy knocked to 0 mid-spec still takes
-  // the rest of the spec: death is only processed on the last batch.
   const applyBatch = (hits, weapon, last) => {
     if (deadRef.current) return;
     const total = hits.reduce((s, d) => s + d, 0);
@@ -131,42 +126,69 @@ export function TrainingDummy() {
     }
   };
 
-  const onAttack = (e) => {
+  const attack = (clientX) => {
     if (deadRef.current || reducedMotion()) return;
     const fig = figRef.current, wrap = wrapRef.current;
     if (!fig || !wrap) return;
     const r = fig.getBoundingClientRect();
-    // Clicking the left half knocks it right, and vice versa.
-    clickDir.current = e.clientX < r.left + r.width / 2 ? 1 : -1;
+    clickDir.current = clientX < r.left + r.width / 2 ? 1 : -1;
     spawnDummyAttack(wrap, fig, { onBatch: applyBatch });
   };
 
-  if (hidden) {
-    return (
-      <button type="button" className="pill dummy-pill" aria-label="Show the training dummy"
-        onClick={() => { lsSet('rw-dummy-hidden', '0'); setHidden(false); }}>Dummy</button>
-    );
-  }
-
   return (
-    <div className="dummy-root">
-      <div className="dummy-wrap" ref={wrapRef}>
-        {oh && <div key={oh.k} className={'dummy-oh ' + oh.cls} aria-hidden="true">{oh.text}</div>}
-        <div className={'dummy-hp' + (hpOn && !dead ? ' on' : '')} aria-hidden="true">
-          <i style={{ width: (hp / MAX_HP) * 100 + '%' }} />
-        </div>
-        <button type="button" ref={figRef}
-          className={'dummy-fig' + (dead ? ' dead' : '') + (spawning ? ' spawn' : '')}
-          aria-label={`Training dummy, ${hp} of ${MAX_HP} HP — click to attack`}
-          onClick={onAttack}>
-          <span className="dummy-wob" ref={wobRef}>
-            <img className="dummy-img" src={BASE + 'training-dummy.png'} alt="" draggable="false" />
-          </span>
-        </button>
-        <button type="button" className="dummy-x" aria-label="Hide the training dummy"
-          onClick={() => { lsSet('rw-dummy-hidden', '1'); setHidden(true); }}>✕</button>
-        <div className="dummy-ko" aria-live="polite">KO'd: {kos}</div>
+    <div className={'tgt-wrap ' + className}>
+      {oh && <div key={oh.k} className={'tgt-oh ' + oh.cls} aria-hidden="true">{oh.text}</div>}
+      <div className={'tgt-hp' + (hpOn && !dead ? ' on' : '')} aria-hidden="true">
+        <i style={{ width: (hp / MAX_HP) * 100 + '%' }} />
       </div>
+      <div ref={figRef} role="button" tabIndex={0}
+        className={'tgt-fig ' + figClassName + (dead ? ' dead' : '') + (spawning ? ' spawn' : '')}
+        aria-label={`Attack the ${name}, ${hp} of ${MAX_HP} HP`}
+        onClick={(e) => attack(e.clientX)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attack(null); } }}>
+        <span className="tgt-wob" ref={wobRef}>{children}</span>
+      </div>
+      {showKo && <div className="tgt-ko" aria-live="polite">KO'd: {kos}</div>}
     </div>
   );
+}
+
+// The bingo title: bold yellow OSRS-style lettering, and a target.
+export function TitleTarget() {
+  return (
+    <AttackTarget id="title" name="bingo title" className="tgt-title" figClassName="tgt-fig-title" showKo={false}>
+      <h1 className="osrs-title">Raven's Watch · Fall Bingo 2026</h1>
+    </AttackTarget>
+  );
+}
+
+const NPCS = [
+  { id: 'varrock', name: 'Varrock guard', src: 'npc-varrock.png', side: 'left' },
+  { id: 'man', name: 'Lumbridge man', src: 'npc-man.png', side: 'left' },
+  { id: 'falador', name: 'Falador guard', src: 'npc-falador.png', side: 'right' },
+];
+
+export function NpcLayer() {
+  const [wide, setWide] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1600px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1600px)');
+    const f = () => setWide(mq.matches);
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, []);
+  const render = (n) => (
+    <AttackTarget key={n.id} id={n.id} name={n.name} className="tgt-npc" figClassName="tgt-fig-npc">
+      <img className="tgt-img" src={BASE + n.src} alt="" draggable="false" />
+    </AttackTarget>
+  );
+  if (wide) {
+    return (
+      <>
+        <div className="npc-rail left">{NPCS.filter((n) => n.side === 'left').map(render)}</div>
+        <div className="npc-rail right">{NPCS.filter((n) => n.side === 'right').map(render)}</div>
+      </>
+    );
+  }
+  return <div className="npc-strip">{NPCS.map(render)}</div>;
 }
