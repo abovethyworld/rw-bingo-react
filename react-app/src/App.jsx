@@ -1,0 +1,165 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { TEAMS, TILES, START, END } from './config.js';
+import { useTrackerData, useWom } from './data.js';
+import { asset, dayOf9, doneAt, fmtTime, liveDone, tlFac } from './lib.js';
+import { ErrorBoundary, Lightbox, TileModal } from './components.jsx';
+import { Overview, TeamView, EhbView, MvpView, CaptainView, ChaseView } from './views1.jsx';
+import { ProgressView, MapView, ProofView, MineView } from './views2.jsx';
+import { FeedView, CompareView, PlayerView, RaceView } from './extras.jsx';
+
+const TABS = [
+  ['overview', 'Overview'], ['team', 'Team View'], ['ehb', 'EHB/EHP'], ['mvp', 'MVP'],
+  ['captain', "Captain's Table"], ['chase', 'Most Chased'], ['progress', 'Progress'], ['map', 'Map'],
+  ['proof', '📸 Proof'], ['mine', 'My Tracker'], ['feed', 'Live Feed'], ['h2h', 'Head-to-Head'],
+  ['player', 'Players'], ['race', '🏁 Race'],
+];
+const SPEEDS = { slow: 1000, normal: 4000, fast: 16000 };
+
+function RulesModal({ onClose }) {
+  useEffect(() => { const h = (e) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
+  return (
+    <div className="backdrop" onClick={onClose}>
+      <div className="modal wide" role="dialog" aria-modal="true" aria-label="Fall Bingo Rules" onClick={(e) => e.stopPropagation()}>
+        <div className="m-head"><h2>Fall Bingo Rules</h2><button className="x" onClick={onClose} aria-label="Close">✕</button></div>
+        <p><b>Scoring.</b> Every tile is worth the points printed on it. The board holds 208 tile points in total.</p>
+        <p><b>Line bonuses.</b> A full row is worth <b>3 bonus points</b>, a full column <b>3 bonus points</b>, and a full diagonal <b>10 bonus points</b>.</p>
+        <p><b>Skips.</b> Each team has <b>3 skips</b> for the week.</p>
+        <p><b>When.</b> Nov 14, 1:00 PM to Nov 22, 1:00 PM ET.</p>
+        <p className="rsec">Bonus tiles</p>
+        <p><b>TFA Purple.</b> Obtain any purple or pet from The Fractured Archive for 1 tile skip.</p>
+        <p><b>Any Pet.</b> Any pet is worth 1 tile skip. Excludes Chaos Elemental, Chompy Chick, Skotos, and Beef.</p>
+        <p><b>Any Megarare.</b> Any megarare is worth 1 tile skip: Twisted Bow, Tumeken's Shadow, Scythe of Vitur, or an Obligator.</p>
+        <p className="rsec">General rules</p>
+        <p><b>1.</b> No leaking tile or event information prior to the start date, including captains to members.</p>
+        <p><b>2.</b> Each participant must have the codeword and the current date in each screenshot for it to be counted.</p>
+        <p><b>3.</b> Alts may not be used to complete tiles. You must use the iron account you signed up with.</p>
+        <p><b>4. Ironman integrity.</b> All players must play as if they are standard Ironman accounts. Players may only group for content that would be considered groupable for regular Ironman accounts. Group Ironman accounts are allowed, but all gameplay must still follow regular Ironman restrictions.</p>
+        <p><b>5. Stacking.</b> Stacking rewards from minigames or bosses is highly frowned upon. If you cannot process banked points beforehand, take before and after screenshots; the submission is accepted if the after screenshot has at least as much as the before.</p>
+        <p><b>6.</b> Each team member is expected to participate as best they can. If you need to be away, let your captain and team know ASAP.</p>
+        <p><b>7.</b> All clan rules and the ToS of both Jagex and Discord apply to this event.</p>
+        <p><b>8.</b> Group content within your team is encouraged; content outside your team is allowed this year, but put in a good faith effort to find people on your team first.</p>
+        <p><b>9.</b> Communicate with your team: what you're working on, and if you'll be away for part of the competition.</p>
+      </div>
+    </div>
+  );
+}
+
+function TimelineBar({ tl, setTl }) {
+  const max = Math.max(0, Math.min(END, Date.now()) - START);
+  const label = tl.active ? fmtTime(START + tl.pos, true) : 'Live';
+  return (
+    <div className="tl-bar" role="region" aria-label="Timeline replay">
+      <button className="tl-btn" onClick={() => setTl((s) => ({ ...s, active: true, playing: !s.playing, pos: s.active ? s.pos : 0 }))}>{tl.playing ? '⏸ Pause' : '▶ Replay'}</button>
+      <button className="tl-btn" onClick={() => setTl((s) => ({ ...s, active: true, playing: true, pos: 0 }))}>⏮ From the start</button>
+      <input className="tl-range" type="range" min="0" max={max} step="60000" value={tl.active ? tl.pos : max}
+        onChange={(e) => setTl((s) => ({ ...s, active: true, playing: false, pos: +e.target.value }))} aria-label="Replay position" />
+      <span className="tl-label">{label}</span>
+      <select className="tl-speed" value={tl.speed} onChange={(e) => setTl((s) => ({ ...s, speed: e.target.value }))} aria-label="Replay speed">
+        <option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option>
+      </select>
+      {tl.active && <button className="tl-btn live" onClick={() => setTl((s) => ({ ...s, active: false, playing: false }))}>Back to live</button>}
+    </div>
+  );
+}
+
+export default function App() {
+  const { data: d, live, error } = useTrackerData();
+  const { players: wom, failed: womFailed } = useWom();
+  const [view, setView] = useState('overview');
+  const [tile, setTile] = useState(null);
+  const [rules, setRules] = useState(false);
+  const [playerName, setPlayerName] = useState(null);
+  const [tl, setTl] = useState({ active: false, playing: false, pos: 0, speed: 'normal' });
+  const [flash, setFlash] = useState(new Set());
+  const prevDone = useRef(null);
+
+  const cutoff = tl.active ? START + tl.pos : null;
+  const liveSets = useMemo(() => TEAMS.map((_, ti) => liveDone(d, ti)), [d]);
+  const doneSets = useMemo(() => (cutoff != null ? doneAt(d, cutoff) : liveSets), [d, cutoff, liveSets]);
+  const facs = useMemo(() => (cutoff != null ? TEAMS.map((_, ti) => tlFac(d, 'txp', ti, cutoff)) : null), [d, cutoff]);
+  const viewData = useMemo(() => {
+    if (cutoff == null) return d;
+    return { ...d, claims: d.claims.filter((c) => !c.t || c.t <= cutoff), shots: d.shots.filter((s) => s.t <= cutoff) };
+  }, [d, cutoff]);
+
+  // completion flash when a tile newly completes in live data
+  useEffect(() => {
+    if (prevDone.current) {
+      const fresh = new Set();
+      liveSets.forEach((s, ti) => s.forEach((i) => { if (!prevDone.current[ti].has(i)) fresh.add(i); }));
+      if (fresh.size) { setFlash(fresh); const id = setTimeout(() => setFlash(new Set()), 2600); return () => clearTimeout(id); }
+    }
+    prevDone.current = liveSets;
+  }, [liveSets]);
+
+  // replay playback
+  useEffect(() => {
+    if (!tl.playing) return;
+    let last = performance.now();
+    const id = setInterval(() => {
+      const now = performance.now();
+      const dt = (now - last) * (SPEEDS[tl.speed] || 4000); last = now;
+      setTl((s) => {
+        const max = Math.max(0, Math.min(END, Date.now()) - START);
+        const pos = s.pos + dt;
+        if (pos >= max) return { ...s, pos: 0 }; // loop, like the HTML bar
+        return { ...s, pos };
+      });
+    }, 100);
+    return () => clearInterval(id);
+  }, [tl.playing, tl.speed]);
+
+  const onPlayer = (name) => {
+    const p = (d.PEOPLE || []).find((x) => x.n === name || x.r === name);
+    setPlayerName(p ? p.n : name);
+    setView('player');
+  };
+  const day = dayOf9(Date.now());
+
+  return (
+    <div className="page">
+      <header className="hero">
+        <img className="hero-banner" src={asset('assets/rw-banner.jpg')} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        <div className="hero-txt">
+          <h1>Raven's Watch · Fall Bingo 2026</h1>
+          <div className="hero-sub">Day {day} of 9 · Nov 14 – Nov 22 · {live ? 'Updated ' + fmtTime(d.UPDATED) : 'Showing snapshot'}</div>
+        </div>
+        <div className="hero-btns">
+          <button className="pill" onClick={() => setView('proof')}>📸 Proof</button>
+          <button className="pill" onClick={() => setRules(true)}>📖 Rules</button>
+        </div>
+      </header>
+      {error && !live && <div className="note-bar">{error}</div>}
+      {cutoff != null && <div className="note-bar replay">🕘 Replaying {fmtTime(cutoff, true)} — every view is showing the board as it was then. Drops and counts are exact; XP/EHB/EHP are team-pace scaled.</div>}
+      <nav className="tabs" aria-label="Tracker sections">
+        {TABS.map(([k, label]) => <button key={k} className={'tab' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{label}</button>)}
+      </nav>
+      <TimelineBar tl={tl} setTl={setTl} />
+      <main>
+        <ErrorBoundary label="This view">
+          {view === 'overview' && <Overview d={viewData} doneSets={doneSets} onTile={setTile} wom={wom} flashTiles={flash} />}
+          {view === 'team' && <TeamView d={viewData} doneSets={doneSets} onTile={setTile} onPlayer={onPlayer} />}
+          {view === 'ehb' && <EhbView wom={wom} womFailed={womFailed} facs={facs} />}
+          {view === 'mvp' && <MvpView d={viewData} wom={wom} facs={facs} />}
+          {view === 'captain' && <CaptainView d={viewData} doneSets={doneSets} onTile={setTile} />}
+          {view === 'chase' && <ChaseView d={viewData} onTile={setTile} />}
+          {view === 'progress' && <ProgressView d={viewData} onTile={setTile} />}
+          {view === 'map' && <MapView d={viewData} onTile={setTile} cutoff={cutoff} onPerson={onPlayer} />}
+          {view === 'proof' && <ProofView d={d} doneSets={liveSets} onPlayer={onPlayer} />}
+          {view === 'mine' && <MineView d={d} />}
+          {view === 'feed' && <FeedView d={viewData} onTile={setTile} />}
+          {view === 'h2h' && <CompareView d={viewData} doneSets={doneSets} onTile={setTile} />}
+          {view === 'player' && <PlayerView d={viewData} name={playerName} setName={setPlayerName} onTile={setTile} />}
+          {view === 'race' && <RaceView d={viewData} doneSets={doneSets} onTile={setTile} />}
+        </ErrorBoundary>
+      </main>
+      <footer>
+        <div>Raven's Watch · Fall Bingo 2026</div>
+        <div className="mut small">XP, KC, EHP and EHB progress comes from the event's Wise Old Man competition. Drop tiles and the items table come from the clan's drop log sheet. React mirror — the HTML tracker stays the live original.</div>
+      </footer>
+      {tile != null && <TileModal d={viewData} idx={tile} doneSets={doneSets} cutoff={cutoff} facs={facs} onClose={() => setTile(null)} onPlayer={onPlayer} />}
+      {rules && <RulesModal onClose={() => setRules(false)} />}
+      <Lightbox />
+    </div>
+  );
+}
