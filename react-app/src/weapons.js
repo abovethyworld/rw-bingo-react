@@ -128,8 +128,30 @@ function clawsRolls(w) {
   return [0, 0, 0, 0];
 }
 
+// --- Special attack bar -----------------------------------------------------
+// Every attack charges the bar a little. At full, the visitor can arm
+// it; the next attack is then a guaranteed special for that weapon.
+let specCharge = 0, specArmed = false, specUsedFlag = false;
+export function specInfo() { return { charge: specCharge, armed: specArmed }; }
+function specChanged() { window.dispatchEvent(new CustomEvent('rw-spec', { detail: specInfo() })); }
+export function armSpec() {
+  if (specCharge >= 100 && !specArmed) { specArmed = true; specCharge = 0; specChanged(); }
+}
+function consumeSpecUsed() { const u = specUsedFlag; specUsedFlag = false; return u; }
+
 export function attackRolls() {
   const w = current || WEAPONS[0];
+  if (specArmed) {
+    specArmed = false; specUsedFlag = true; specChanged();
+    switch (w.hits) {
+      case 'double': return { weapon: w, hits: [w.max, w.max] };
+      case 'ags': return { weapon: w, hits: [73] };
+      case 'claws': return { weapon: w, hits: [w.max, w.max >> 1, w.max >> 2, (w.max >> 2) + 1] };
+      default: return { weapon: w, hits: [w.max] };
+    }
+  }
+  specCharge = Math.min(100, specCharge + 9);
+  specChanged();
   switch (w.hits) {
     case 'double': return { weapon: w, hits: [normalRoll(w), normalRoll(w)] };
     case 'ags': return { weapon: w, hits: [agsRoll(w)] };
@@ -322,6 +344,7 @@ function performAttack(boardEl, targetEl, hooks) {
   const rm = reducedMotion();
   const fullFx = !rm && !coarsePointer();
   const { weapon, hits } = attackRolls();
+  const wasSpec = consumeSpecUsed();
   weaponSounds(weapon);
   if (!rm) {
     targetEl.classList.add('hurt');
@@ -342,7 +365,7 @@ function performAttack(boardEl, targetEl, hooks) {
         else if (sawMax) screenFlash(0.08, 300);
         if (top > 0) screenShake(top);
       }
-      if (hooks && hooks.onBatch) hooks.onBatch(pair, weapon, last);
+      if (hooks && hooks.onBatch) hooks.onBatch(pair, weapon, last, wasSpec);
     };
     if (weapon.hits === 'claws') {
       showHits(hits.slice(0, 2), false);

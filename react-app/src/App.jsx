@@ -9,6 +9,95 @@ import { Overview, TeamView, EhbView, MvpView, CaptainView, ChaseView } from './
 import { ProgressView, MapView, ProofView, MineView } from './views2.jsx';
 import { FeedView, CompareView, PlayerView, RaceView, GazetteView } from './extras.jsx';
 import { useMe, setMe } from './me.js';
+import { FEATS, gotFeats, unlock } from './funlog.js';
+import { specInfo, armSpec } from './weapons.js';
+
+function SpecBar() {
+  const [info, setInfo] = useState(specInfo);
+  useEffect(() => { const h = (e) => setInfo(e.detail); window.addEventListener('rw-spec', h); return () => window.removeEventListener('rw-spec', h); }, []);
+  if (info.armed) return <div className="specbar armed">⚡ Special armed — your next hit is a special attack!</div>;
+  return (
+    <button className={'specbar' + (info.charge >= 100 ? ' full' : '')} onClick={armSpec} disabled={info.charge < 100} title="Attack things to charge it">
+      <span>⚡ Spec</span><span className="spec-track"><i style={{ width: info.charge + '%' }} /></span><span>{info.charge >= 100 ? 'Tap to arm!' : info.charge + '%'}</span>
+    </button>
+  );
+}
+
+function Toasts() {
+  const [toast, setToast] = useState(null);
+  useEffect(() => {
+    let timer;
+    const h = (e) => { setToast({ ...e.detail, k: Date.now() }); clearTimeout(timer); timer = setTimeout(() => setToast(null), 3800); };
+    window.addEventListener('rw-toast', h);
+    return () => { window.removeEventListener('rw-toast', h); clearTimeout(timer); };
+  }, []);
+  if (!toast) return null;
+  return <div key={toast.k} className="toast" role="status"><b>{toast.title}</b>{toast.sub ? <span>{toast.sub}</span> : null}</div>;
+}
+
+function PetFollower() {
+  const [pet, setPet] = useState(null);
+  const ref = useRef(null);
+  useEffect(() => {
+    const h = (e) => { setPet(e.detail); window.dispatchEvent(new CustomEvent('rw-toast', { detail: { title: '🐾 You have a funny feeling like you are being followed…', sub: 'Pet drop! It follows you for the rest of this visit.' } })); };
+    window.addEventListener('rw-pet', h);
+    return () => window.removeEventListener('rw-pet', h);
+  }, []);
+  useEffect(() => {
+    if (!pet) return;
+    let x = window.innerWidth - 70, y = window.innerHeight - 90, tx = x, ty = y, raf;
+    const move = (e) => { tx = e.clientX + 18; ty = e.clientY + 16; };
+    const step = () => { x += (tx - x) * 0.06; y += (ty - y) * 0.06; if (ref.current) ref.current.style.transform = `translate(${x}px, ${y}px)`; raf = requestAnimationFrame(step); };
+    window.addEventListener('pointermove', move);
+    raf = requestAnimationFrame(step);
+    return () => { window.removeEventListener('pointermove', move); cancelAnimationFrame(raf); };
+  }, [pet]);
+  if (!pet) return null;
+  return <div ref={ref} className="pet-follower" aria-hidden="true">{pet}</div>;
+}
+
+const VISITORS = [
+  { e: '🧞', name: 'Genie', line: '"Psst. Want a lamp?"', reward: 'The genie gives you a lamp. It grants +0 XP and full bragging rights.' },
+  { e: '🍺', name: 'Drunken Dwarf', line: '"I lovesh you, matey!"', reward: 'The dwarf shares his kebab and a story that makes no sense. Delicious.' },
+  { e: '🐸', name: 'Frog Princess', line: '"Kiss me. I dare you."', reward: 'You politely decline. She respects that.' },
+];
+function RandomEvent() {
+  const [v, setV] = useState(null);
+  useEffect(() => {
+    let hide, show;
+    const cycle = () => {
+      show = setTimeout(() => {
+        setV(VISITORS[Math.floor(Math.random() * VISITORS.length)]);
+        hide = setTimeout(() => { setV(null); cycle(); }, 45000);
+      }, 75000 + Math.random() * 60000);
+    };
+    cycle();
+    return () => { clearTimeout(show); clearTimeout(hide); };
+  }, []);
+  if (!v) return null;
+  return (
+    <button className="rand-event" onClick={() => { window.dispatchEvent(new CustomEvent('rw-toast', { detail: { title: v.name, sub: v.reward } })); unlock('event'); setV(null); }}>
+      <span className="re-e">{v.e}</span><span><b>{v.name}</b><br />{v.line}</span>
+    </button>
+  );
+}
+
+function FunLogModal({ onClose }) {
+  useScrollLock();
+  useEffect(() => { const h = (e) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
+  const got = gotFeats();
+  return (
+    <div className="backdrop" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Fun collection log" onClick={(e) => e.stopPropagation()}>
+        <div className="m-head"><h2>📖 Fun collection log — {got.length} of {FEATS.length}</h2><button className="x" onClick={onClose} aria-label="Close">✕</button></div>
+        <ul className="feat-list">
+          {FEATS.map((f) => <li key={f.id} className={got.includes(f.id) ? 'got' : ''}>{got.includes(f.id) ? '✓' : '·'} {f.name}</li>)}
+        </ul>
+        <p className="mut small">Feats live on this device. Attack the guards, the cow, the goblin and the title to fill it in.</p>
+      </div>
+    </div>
+  );
+}
 
 const TABS = [
   ['overview', 'Overview'], ['team', 'Team View'], ['ehb', 'EHB/EHP'], ['mvp', 'MVP'],
@@ -175,6 +264,21 @@ export default function App() {
   };
   const day = dayOf9(Date.now());
   const me = useMe();
+  const [funLog, setFunLog] = useState(false);
+  const [featCount, setFeatCount] = useState(() => gotFeats().length);
+  useEffect(() => { const h = () => setFeatCount(gotFeats().length); window.addEventListener('rw-feats', h); return () => window.removeEventListener('rw-feats', h); }, []);
+  const prevMarks = useRef(null);
+  useEffect(() => {
+    if (!live || !d.SHEET) return;
+    const cur = d.SHEET.marks.map((m) => new Set(m || []));
+    if (prevMarks.current) {
+      cur.forEach((set, ti) => {
+        const fresh = [...set].filter((t) => !prevMarks.current[ti].has(t));
+        if (fresh.length) window.dispatchEvent(new CustomEvent('rw-toast', { detail: { title: `🎉 ${TEAMS[ti].name} finished a tile!`, sub: TILES[fresh[0]].t + (fresh.length > 1 ? ` (+${fresh.length - 1} more)` : '') } }));
+      });
+    }
+    prevMarks.current = cur;
+  }, [d, live]);
 
   return (
     <div className="page">
@@ -194,9 +298,11 @@ export default function App() {
             <option value="">🙋 This is me…</option>
             {(d.PEOPLE || []).map((p) => <option key={p.n} value={p.n}>{p.n}</option>)}
           </select>
+          <button className="pill" onClick={() => setFunLog(true)}>🏆 Fun log {featCount}/{FEATS.length}</button>
         </div>
       </header>
       <NpcLayer />
+      <SpecBar />
       <SinceBanner d={d} live={live} />
       {error && !live && <div className="note-bar">{error}</div>}
       {cutoff != null && <div className="note-bar replay">🕘 Replaying {fmtTime(cutoff, true)} — every view is showing the board as it was then. Drops and counts are exact; XP/EHB/EHP are team-pace scaled.</div>}
@@ -229,6 +335,10 @@ export default function App() {
       </footer>
       {tile != null && <TileModal d={viewData} idx={tile} doneSets={doneSets} cutoff={cutoff} facs={facs} onClose={() => setTile(null)} onPlayer={onPlayer} />}
       {rules && <RulesModal onClose={() => setRules(false)} />}
+      {funLog && <FunLogModal onClose={() => setFunLog(false)} />}
+      <Toasts />
+      <PetFollower />
+      <RandomEvent />
       <Lightbox />
     </div>
   );

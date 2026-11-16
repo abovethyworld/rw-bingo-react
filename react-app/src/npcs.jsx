@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { spawnDummyAttack, koEffects, reducedMotion } from './weapons.js';
+import { unlock } from './funlog.js';
+
+let petRolled = false;
 
 // Attackable NPCs and the clickable title, replacing the old training
 // dummy at Gavin's direction (Nov 16): a Varrock guard (the wiki Guard
@@ -99,6 +102,8 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
     const n = (parseInt(lsGet('rw-ko-' + id) || '0', 10) || 0) + 1;
     lsSet('rw-ko-' + id, String(n));
     setKos(n);
+    unlock('ko-' + id);
+    if (['varrock', 'man', 'cow', 'goblin', 'title'].every((x) => (x === id ? n : parseInt(lsGet('rw-ko-' + x) || '0', 10) || 0) >= 1)) unlock('ko-all');
     respawnTimer.current = setTimeout(() => {
       hpRef.current = MAX_HP;
       setHp(MAX_HP);
@@ -110,8 +115,10 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
     }, 1500);
   };
 
-  const applyBatch = (hits, weapon, last) => {
+  const applyBatch = (hits, weapon, last, wasSpec) => {
     if (deadRef.current) return;
+    if (wasSpec) { showOh('Special attack!', 'big', true); unlock('spec'); }
+    if (hits.some((d) => d >= 73)) unlock('first73');
     const total = hits.reduce((s, d) => s + d, 0);
     const next = Math.max(0, hpRef.current - total);
     hpRef.current = next;
@@ -135,6 +142,11 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
     const r = fig.getBoundingClientRect();
     clickDir.current = clientX < r.left + r.width / 2 ? 1 : -1;
     spawnDummyAttack(wrap, fig, { onBatch: applyBatch });
+    if (!petRolled && Math.random() < 1 / 300) {
+      petRolled = true;
+      window.dispatchEvent(new CustomEvent('rw-pet', { detail: pick(['🐱', '🐶', '🐮', '🦎', '🐤']) }));
+      unlock('pet');
+    }
   };
 
   return (
