@@ -302,7 +302,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
           <span className="legend">{TEAMS.map((tm, ti) => <span key={ti}><img className="cc-ico" src={asset(['assets/cc-buying.png', 'assets/cc-unpossible.png', 'assets/cc-2b.png'][ti])} alt="" />{tm.name}</span>)}</span>
           <button className={'btn' + (spectate ? ' on' : '')} onClick={() => { const on = !spectate; setSpectate(on); if (!on) setFollow(null); }}>🎲 Spectate</button>
         </div>
-        <div ref={ref} className="map-el" />
+        <div className="map-wrap"><div ref={ref} className="map-el" /><div className={'tod ' + (() => { const h = new Date().getHours(); return h >= 17 && h < 20 ? 'golden' : (h >= 20 || h < 6) ? 'night' : ''; })()} aria-hidden="true" /></div>
         {follow != null && d.PEOPLE[follow] && <div className="follow-bar">📍 Following <b style={{ color: TEAMS[d.PEOPLE[follow].tm].color }}>{d.PEOPLE[follow].n}</b><span className="mut">{(() => { const t = personTile(d.PEOPLE[follow]); return t >= 0 && TILES[t] ? ' — at ' + TILES[t].t : ' — resting at Lumbridge'; })()}</span><button className="btn" onClick={() => { setFollow(null); setSpectate(false); }}>Stop</button></div>}
         <p className="mut small">Pins are tiles, round tokens are people. Tokens sit on the tile each player is working, and everyone travels their day's route stop by stop, gliding across the map, then rests on their current tile before setting off again. A beam of light marks a tile where a drop just landed.</p>
       </section>
