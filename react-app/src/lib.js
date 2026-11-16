@@ -130,14 +130,33 @@ export function tileProgress(d, ti, idx, cutoff, fac) {
   return { v: 0, goal: 0, label: tile.prog || '' };
 }
 
+/* Display-name canon, same as the live tracker's canonName: roster display
+   names win over RSNs and drop-log spellings. Aliases come from TEAMS
+   members (display name + each RSN part) plus the baked PEOPLE list.
+   Returns "" when nothing matches. */
+export function canonName(d, any) {
+  if (!any) return "";
+  if (!d._canon) {
+    const CANON = {};
+    const add = (alias, disp) => { if (alias) CANON[String(alias).toLowerCase()] = disp; };
+    TEAMS.forEach((tm) => tm.members.forEach((m) => {
+      add(m.n, m.n);
+      if (m.r) String(m.r).split(/[|\/]/).forEach((part) => add(part.trim(), m.n));
+    }));
+    (d.PEOPLE || []).forEach((p) => { add(p.n, p.n); add(p.r, p.n); if (p.un) add(p.un, p.n); });
+    d._canon = CANON;
+  }
+  return d._canon[String(any).toLowerCase()] || "";
+}
+
 /* Who got what for a tile: claims + screenshot drops, newest last. */
 export function whoGot(d, idx, cutoff) {
   const rows = [];
-  d.claims.forEach((c) => { if (c.tile === idx && (cutoff == null || !c.t || c.t <= cutoff)) rows.push({ name: c.player, ti: c.ti, item: c.item, n: c.count || 1, t: c.t, img: c.img, ic: c.ic }); });
+  d.claims.forEach((c) => { if (c.tile === idx && (cutoff == null || !c.t || c.t <= cutoff)) rows.push({ name: canonName(d, c.player) || c.player, ti: c.ti, item: c.item, n: c.count || 1, t: c.t, img: c.img, ic: c.ic }); });
   d.shots.forEach((s) => {
     if (s.tile !== idx || (cutoff != null && s.t > cutoff)) return;
     const dup = rows.some((r) => r.img && s.img && r.img === s.img);
-    if (!dup) rows.push({ name: s.p, ti: s.team, item: s.item, n: s.n || 1, t: s.t, img: s.img, shot: true });
+    if (!dup) rows.push({ name: canonName(d, s.p) || s.p, ti: s.team, item: s.item, n: s.n || 1, t: s.t, img: s.img, shot: true });
   });
   return rows.sort((a, b) => (a.t || 0) - (b.t || 0));
 }

@@ -112,7 +112,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
     map.setView([9664, 2496], -1);
     TILES.forEach((t, i) => {
       const p = MAP_POS[i]; if (!p) return;
-      const icon = L.divIcon({ className: 'map-node', iconSize: [40, 40], iconAnchor: [20, 20], html: `<div class="node-badge">${t.img ? `<img src="${t.img}" alt="">` : ''}</div>` });
+      const icon = L.divIcon({ className: 'map-node', iconSize: [40, 40], iconAnchor: [20, 20], html: `<div class="node-badge">${t.img ? `<img src="${asset(t.img)}" alt="">` : ''}</div>` });
       const mk = L.marker(latLng(p[0], p[1]), { icon, title: t.t }).addTo(map);
       mk.on('click', () => onTile(i));
     });

@@ -82,8 +82,8 @@ export function TeamView({ d, doneSets, onTile, onPlayer }) {
         <h2 style={{ color: tm.color }}>{tm.name}</h2>
         <div className="roster">
           {tm.members.map((m, i) => (
-            <button key={i} className="roster-p" onClick={() => onPlayer(m.d)}>
-              <span>{m.d}{m.cap ? ' ⭐' : ''}</span><span className="mut small">{m.r && m.r !== m.d ? m.r : ''}</span>
+            <button key={i} className="roster-p" onClick={() => onPlayer(m.n)}>
+              <span>{m.n}{m.cap ? ' ⭐' : ''}</span><span className="mut small">{m.r && m.r !== m.n ? m.r : ''}</span>
             </button>
           ))}
         </div>

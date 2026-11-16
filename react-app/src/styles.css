@@ -231,3 +231,6 @@ footer{color:var(--mut);text-align:center;padding:18px 0 4px}
   .trow-name{flex:1;min-width:0}
   .trow .pbar{flex:1 1 100%;order:5}
 }
+/* Tile modal description + wiki link (same values as the live tracker) */
+.tile-desc{color:var(--mut);font-size:13.5px;line-height:1.45;margin:8px 0 4px}
+.wiki-btn{display:inline-block;margin:8px 0 4px;padding:7px 13px;border-radius:9px;background:var(--card2,#1b2a47);border:1px solid var(--line);color:var(--acc,#ff9e1b);font-weight:800;font-size:13px;text-decoration:none}

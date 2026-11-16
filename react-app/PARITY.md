@@ -115,3 +115,93 @@ JavaScript errors**.
   real phone — the real-phone check is still the proof, same as always.
 - Speech bubbles on the map show for the players the data flags with a
   bubble line, cycling five at a time, same rule as HTML.
+
+## Icon fix (Nov 16, 2026 — Gavin's phone report)
+
+**Root cause:** the live tracker defines its tiles, then applies a separate
+`ICONS` array over them (`TILES.forEach(... t.img = ICONS[i])`, with the wiki
+images base `W`). The React extraction took the tiles without that override,
+so ~19 tiles kept `img: null` (letter monograms) and the 7 XP tiles kept
+skill icons where the HTML uses skill **cape** icons.
+
+**What changed:**
+- `src/config.js` now carries the exact `ICONS` array copied from the live
+  page and applies it the same way, right after the `TILES` definition.
+- `TileIcon` (components.jsx) uses that one resolved icon everywhere
+  (through `asset()`, so local `assets/icon-N.png` paths resolve to the live
+  site and wiki URLs pass through). The old partial hard-coded local-icon
+  list is gone. The monogram remains only as the on-error fallback.
+- Map pins (views2.jsx) use the same resolved icon instead of the raw value.
+
+**Verification:**
+- `node scripts/icons-check.mjs` (new): all 49 tiles end up with a non-null
+  icon and **all 49 final URLs return HTTP 200** (30 wiki URLs, 19 live-site
+  asset URLs).
+- Headless DOM comparison against the live HTML (below): all 3 Overview
+  boards × 49 tiles render an `<img>` with the same icon — **zero monograms**
+  in either page.
+- Parity still all-pass (20/20).
+
+## Other extraction gaps checked (Nov 16, 2026)
+
+Same audit, hunting for other "second layer" tables/passes in the live HTML
+that the extraction could have missed. Method: evaluated the HTML's own
+config blocks and diffed them field-by-field against the React config;
+grepped the HTML for post-definition overrides; compared rendered DOM
+(headless Chrome on muse-vm, both pages on identical data) for the Overview
+boards and all three Team Views — team names, header stats (tiles / lines /
+% / points / EHB), board feet, every tile's done state, points, name, icon,
+roster names + RSNs + captains, and every Team View progress label.
+
+**Found and fixed:**
+- **TILE_DESC / TILE_BLURB / WIKI tables missing.** The live page carries a
+  written description for every tile (tiles 0–10 and 11–48) plus a per-tile
+  wiki page name. Both tile popups show the description and a
+  "📖 Open the wiki page" button; the React tile modal had neither. All
+  three tables are now in `src/config.js` verbatim, and the modal renders
+  the description + wiki link (tile 44 has no wiki entry, same as HTML).
+  Verified in the rendered modal: tile 8 shows its exact description and
+  the Abyssal whip wiki link.
+- **Rules modal was abridged.** Rules 4, 5, 6, 8 and 9 were shortened, the
+  whole **Event preparation** section (OK / Not OK to prep lists) was
+  missing, and the **Tile information** section was missing. All restored
+  verbatim from the live page, including the per-tile information list
+  (name — points + description, built the same way). Verified rendered.
+- **canonName name layer missing.** The live page canonicalizes drop-log
+  player names to roster display names in who-got-what lines (claims say
+  "EvilFarore", the page shows "Eric"; "BoilShadows" → "BoilShad0w5";
+  "Idne" → "Kelsen"). React showed the raw log spellings. `canonName` is
+  now ported into `lib.js` (aliases built from TEAMS members + the baked
+  PEOPLE list, same as HTML) and applied in `whoGot`. Verified in code and
+  in the rendered tile modal.
+- **Team View roster rendered blank names.** The roster used the HTML's
+  member field name (`m.d`) after the extraction had renamed it (`m.n`), so
+  display names rendered empty and roster clicks passed an empty name.
+  Fixed; the rendered roster now shows every display name + RSN + captain
+  star, matching the HTML side panel name-for-name.
+
+**Checked and clean (no gap):**
+- Config tables diffed field-by-field, all identical: TILES (name, points,
+  monogram, prog label, metric, target, KC flag), TEAMS (names, colours,
+  initials, team images, full rosters with RSNs and captains), MAP_POS
+  (all 49 pin positions), DROP_GOALS, START/END.
+- Team card images (`assets/team-*.webp`), CC rank icons and the map image
+  all resolve and return HTTP 200 on the live site.
+- Post-definition passes in the HTML: the only config-level override is the
+  ICONS one (fixed above). The rest are runtime logic the React data layer
+  already mirrors and parity covers (sheet marks + drop-goal/XP/KC
+  completion pushed into team done sets, `DROPS.prog` defaulting).
+- Rendered DOM comparison: after the fixes, the only value that differed
+  anywhere was one XP progress total (Unpossible Crafting) — the two pages
+  fetch Wise Old Man live at load, and that team's Crafting sum moved
+  between the two page loads; the React value matched the baked tile-stat
+  total exactly. Timing, not a gap.
+- Header: both pages read "Day 3 of 9"; total completed tiles 21 on both.
+
+**Checked, noted, not changed:**
+- The live page reads `?team=` / `?view=` URL parameters and remembers the
+  team in localStorage (TEAM_SLUGS). The React app keeps its view/team in
+  tab state and doesn't parse those parameters — a deep link like
+  `?team=buying` lands on the React Overview instead of that team's view.
+  Behaviour difference, not a data gap; left as-is with the other
+  documented one-page-app deviations.
