@@ -141,6 +141,7 @@ export default function App() {
 
   return (
     <div className="page">
+      <div className="bg-collage" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}meme-collage.webp)` }} aria-hidden="true" />
       <header className="hero">
         <img className="hero-banner" src={asset('assets/rw-banner.jpg')} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div className="hero-txt">

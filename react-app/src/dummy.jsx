@@ -11,6 +11,17 @@ import { spawnDummyAttack, koEffects, reducedMotion } from './weapons.js';
 const BASE = import.meta.env.BASE_URL;
 const MAX_HP = 99;
 
+// Overhead lines, straight from the classic PK meme screenshots Gavin
+// sent over (spellings kept exactly as the memes have them). The dummy
+// is the one getting hit, so it gets the victim's lines.
+const LINES_HURT = ['Owchie', 'It make me upset', 'this is not fair', 'But wehy', 'Wtf',
+  'Am i beign detained', 'Explain yourself', 'Y safe bro', 'Abuse of power'];
+const LINES_BIG = ['I tick eat those'];
+const LINES_LOW = ['Call it a draw?', 'Dsafespot here', "I'm ready to die haha"];
+const LINES_KO = ['I got pet', 'Coal for u'];
+const LINE_BACK = 'I came to tank u';
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
 function lsGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 
@@ -21,6 +32,10 @@ export function TrainingDummy() {
   const [dead, setDead] = useState(false);
   const [spawning, setSpawning] = useState(false);
   const [hpOn, setHpOn] = useState(false);
+  const [oh, setOh] = useState(null);
+  const ohTimer = useRef(0);
+  const ohAt = useRef(0);
+  const ohKey = useRef(0);
   const wrapRef = useRef(null);
   const figRef = useRef(null);
   const wobRef = useRef(null);
@@ -34,8 +49,22 @@ export function TrainingDummy() {
   useEffect(() => () => {
     clearTimeout(hideTimer.current);
     clearTimeout(respawnTimer.current);
+    clearTimeout(ohTimer.current);
     if (wob.current.raf) cancelAnimationFrame(wob.current.raf);
   }, []);
+
+  // Show an overhead line for about two seconds, like in game. A fresh
+  // line does not stomp one that just appeared unless it is a big hit
+  // or the KO line.
+  const showOh = (text, cls, force) => {
+    const now = performance.now();
+    if (!force && now - ohAt.current < 500) return;
+    ohAt.current = now;
+    ohKey.current += 1;
+    setOh({ text, cls: cls || '', k: ohKey.current });
+    clearTimeout(ohTimer.current);
+    ohTimer.current = setTimeout(() => setOh(null), 2000);
+  };
 
   // Knockback wobble: a spring on the dummy's rotation, anchored at the
   // base of the stand. Impulse grows with the batch's total damage; the
@@ -67,6 +96,7 @@ export function TrainingDummy() {
     w.a = 0; w.v = 0;
     if (wobRef.current) wobRef.current.style.transform = '';
     koEffects(wrapRef.current);
+    showOh(pick(LINES_KO), 'ko', true);
     const n = (parseInt(lsGet('rw-dummy-kos') || '0', 10) || 0) + 1;
     lsSet('rw-dummy-kos', String(n));
     setKos(n);
@@ -76,6 +106,7 @@ export function TrainingDummy() {
       deadRef.current = false;
       setDead(false);
       setSpawning(true);
+      if (Math.random() < 0.5) showOh(LINE_BACK, '', true);
       setTimeout(() => setSpawning(false), 500);
     }, 1500);
   };
@@ -92,7 +123,12 @@ export function TrainingDummy() {
     clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => setHpOn(false), 4000);
     if (total > 0) wobble(clickDir.current * (26 + total * 4.2));
-    if (next <= 0 && last) die();
+    if (next <= 0 && last) { die(); return; }
+    if (total > 0) {
+      if (hits.some((d) => d >= 73) || total >= 45) showOh(pick(LINES_BIG), 'big', true);
+      else if (next <= 25 && Math.random() < 0.7) showOh(pick(LINES_LOW), '');
+      else if (Math.random() < 0.55) showOh(pick(LINES_HURT), '');
+    }
   };
 
   const onAttack = (e) => {
@@ -115,6 +151,7 @@ export function TrainingDummy() {
   return (
     <div className="dummy-root">
       <div className="dummy-wrap" ref={wrapRef}>
+        {oh && <div key={oh.k} className={'dummy-oh ' + oh.cls} aria-hidden="true">{oh.text}</div>}
         <div className={'dummy-hp' + (hpOn && !dead ? ' on' : '')} aria-hidden="true">
           <i style={{ width: (hp / MAX_HP) * 100 + '%' }} />
         </div>

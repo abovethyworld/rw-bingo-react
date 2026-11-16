@@ -13,6 +13,7 @@ html{overflow-x:hidden}
 body{background:var(--bg);color:var(--ink);font-family:"Nunito","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--acc2);text-decoration:none}
 button{font-family:inherit;cursor:pointer;background:none;border:none;color:inherit}
+.bg-collage{position:fixed;inset:0;background-position:center;background-size:cover;background-repeat:no-repeat;opacity:.13;z-index:-1;pointer-events:none}
 input,select,textarea{font:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .page{max-width:1460px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-right)) 34px max(18px,env(safe-area-inset-left))}
@@ -348,6 +349,11 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 .dummy-x{pointer-events:auto;position:absolute;top:-14px;right:-14px;width:40px;height:40px;display:flex;align-items:flex-start;justify-content:flex-end;padding:2px 3px;background:none;border:none;color:var(--mut);font-size:13px;font-weight:800;z-index:9}
 .dummy-x:hover{color:var(--acc2)}
 .dummy-ko{text-align:center;margin-top:4px;font-size:11px;font-weight:800;color:var(--mut);pointer-events:none}
+.dummy-oh{position:absolute;right:-4px;bottom:calc(100% + 18px);white-space:nowrap;color:#ff0;font-weight:900;font-size:15px;text-align:right;text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000,0 2px 0 #000;pointer-events:none;z-index:10;animation:ohpop 2s ease-out forwards}
+@keyframes ohpop{0%{opacity:0;transform:translateY(6px)}8%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-4px)}}
+.dummy-oh.big{animation:ohpop 2s ease-out forwards,ohshake .3s ease-in-out}
+.dummy-oh.ko{font-size:17px}
+@keyframes ohshake{0%,100%{margin-right:0}25%{margin-right:2px}75%{margin-right:-2px}}
 .dummy-pill{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:900}
 @media(max-width:640px){
   .dummy-root{right:calc(10px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom))}
