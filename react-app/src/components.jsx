@@ -27,14 +27,14 @@ export function TileIcon({ idx, size = 26 }) {
   return <img className="ticon" style={{ width: size, height: size }} src={src} alt="" loading="lazy" onError={() => setErr(true)} />;
 }
 
-export function Board({ doneSet, onTile, flashTiles }) {
+export function Board({ doneSet, onTile, flashTiles, hotTiles }) {
   return (
     <div className="board" role="grid" aria-label="Bingo board">
       {TILES.map((t, i) => {
         const done = doneSet.has(i);
         return (
           <button key={i} type="button" role="gridcell" aria-label={`${t.t}${done ? ' — done' : ''}`}
-            className={'cell' + (done ? ' done' : '') + (flashTiles && flashTiles.has(i) ? ' flash' : '')}
+            className={'cell' + (done ? ' done' : '') + (flashTiles && flashTiles.has(i) ? ' flash' : '') + (hotTiles && hotTiles.has(i) ? ' hot' : '')}
             onClick={(e) => { spawnAttack(e.currentTarget.parentElement, e.currentTarget); onTile(i); }}>
             <TileIcon idx={i} size={24} />
             <span className="cell-name">{t.t}</span>
@@ -47,24 +47,37 @@ export function Board({ doneSet, onTile, flashTiles }) {
   );
 }
 
+const LINES = (() => {
+  const L = [];
+  for (let r = 0; r < 7; r++) L.push({ name: 'Row ' + (r + 1), tiles: [0, 1, 2, 3, 4, 5, 6].map((c) => r * 7 + c) });
+  for (let c = 0; c < 7; c++) L.push({ name: 'Column ' + (c + 1), tiles: [0, 1, 2, 3, 4, 5, 6].map((r) => r * 7 + c) });
+  L.push({ name: 'Diagonal', tiles: [0, 8, 16, 24, 32, 40, 48] });
+  L.push({ name: 'Diagonal', tiles: [6, 12, 18, 24, 30, 36, 42] });
+  return L;
+})();
+
 export function TeamBoardCard({ d, ti, doneSet, onTile, ehbTotal, flashTiles }) {
   const tm = TEAMS[ti];
   const s = teamStats(doneSet);
   const pts = useCountUp(s.pts);
+  const near = LINES.map((L) => ({ name: L.name, missing: L.tiles.filter((t) => !doneSet.has(t)) }))
+    .filter((L) => L.missing.length >= 1 && L.missing.length <= 2)
+    .sort((a, b) => a.missing.length - b.missing.length);
+  const hotTiles = new Set(near.flatMap((L) => L.missing));
   return (
     <section className="tcard" style={{ '--tc': tm.color }}>
       <header className="tcard-head">
         <img className="tcard-img" src={asset(tm.img)} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div>
           <h3 style={{ color: tm.color }}>{tm.name}</h3>
-          <div className="tcard-sub">{s.tiles} tiles · {s.lines} lines · {s.pct}% of the board</div>
+          <div className="tcard-sub">{s.tiles} tiles · {s.lines} lines · {s.pct}% of the board · ⏭️ {3 - (d.SHEET.skips[ti] || 0)} skips left</div>
         </div>
         <div className="tcard-pts"><span className="big">{pts}</span><span className="mut"> pts</span>
           {ehbTotal != null && <div className="ehb-line">{ehbTotal.toFixed(1)} EHB</div>}
         </div>
       </header>
-      <Board doneSet={doneSet} onTile={onTile} flashTiles={flashTiles} />
-      <div className="mut small">Skips left: {3 - (d.SHEET.skips[ti] || 0)} of 3</div>
+      {near.length > 0 && <div className="linewatch">🎯 Close to a line: {near.slice(0, 3).map((L) => `${L.name} (${L.missing.length} away)`).join(' · ')}</div>}
+      <Board doneSet={doneSet} onTile={onTile} flashTiles={flashTiles} hotTiles={hotTiles} />
     </section>
   );
 }

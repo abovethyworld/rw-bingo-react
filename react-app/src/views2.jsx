@@ -86,6 +86,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
   const mapRef = useRef(null);
   const peopleRef = useRef(null);
   const stackRef = useRef(null);
+  const trailRef = useRef(null);
   const [tick, setTick] = useState(0);
   const [bubbleStart, setBubbleStart] = useState(0);
   const [zoom, setZoom] = useState(0);
@@ -116,6 +117,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const mk = L.marker(latLng(p[0], p[1]), { icon, title: t.t }).addTo(map);
       mk.on('click', () => onTile(i));
     });
+    trailRef.current = L.layerGroup().addTo(map);
     peopleRef.current = L.layerGroup().addTo(map);
     stackRef.current = L.layerGroup().addTo(map);
     map.on('zoomend', () => setZoom(map.getZoom()));
@@ -143,7 +145,11 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
     const placed = d.PEOPLE.map((p, i) => {
       let tile = personTile(p);
       if (cutoff == null && p.rt && p.rt.length >= 2) {
-        const idx = (tick + i) % (p.rt.length + 2);
+        // Stretched day: one new stop every 8 beats (32s), phases spread
+        // by person, 2 rest beats at the current tile before looping. A
+        // full route plays out over several minutes, not seconds.
+        const step = Math.floor((tick + i * 3) / 8);
+        const idx = step % (p.rt.length + 2);
         if (idx < p.rt.length) tile = p.rt[idx];
       }
       const key = tile == null ? -1 : tile;
@@ -155,8 +161,13 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
     // Persistent markers: a person's marker is created once and then
     // glides with setLatLng (the .pfp-wrap CSS transition does the
     // walking); the icon is only rebuilt when its bubble/focus changes.
+    // A short hop walks (bobbing); a long jump teleports (no glide, a
+    // sparkle-in). Tile changes leave a fading dotted trail behind.
+    const trails = trailRef.current;
+    if (cutoff != null && trails) trails.clearLayers();
     const mks = layer._mk || (layer._mk = new Map());
     const seen = new Set();
+    const movers = [];
     placed.forEach(({ p, i, tile, k }) => {
       if (stacked && counts[tile] >= 4 && k >= 3) return;
       seen.add(i);
@@ -174,13 +185,46 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
         const mk = L.marker(ll, { icon: makeIcon(), title: p.n });
         mk.on('click', () => onPerson && onPerson(p.n));
         mk.addTo(layer);
-        mks.set(i, { mk, iconKey });
+        mks.set(i, { mk, iconKey, tile, pts: [] });
       } else {
-        rec.mk.setLatLng(ll);
+        const moved = rec.tile !== tile;
+        if (moved && cutoff == null) {
+          const a = map.project(rec.mk.getLatLng(), map.getZoom());
+          const b = map.project(ll, map.getZoom());
+          const dist = Math.hypot(a.x - b.x, a.y - b.y);
+          const el = rec.mk.getElement();
+          if (el && dist > 520) {
+            el.style.transition = 'none';
+            rec.mk.setLatLng(ll);
+            void el.offsetWidth;
+            el.style.transition = '';
+            el.classList.remove('tp-in'); void el.offsetWidth; el.classList.add('tp-in');
+            setTimeout(() => el.classList.remove('tp-in'), 800);
+          } else {
+            rec.mk.setLatLng(ll);
+            if (el) { el.classList.add('walking'); setTimeout(() => el.classList.remove('walking'), 3500); }
+          }
+          movers.push(ll);
+          rec.tile = tile;
+          if (trails) {
+            const now = Date.now();
+            rec.pts = rec.pts.filter((q) => now - q.at < 150000).slice(-7);
+            rec.pts.push({ ll, at: now });
+            if (rec.trail) { trails.removeLayer(rec.trail); rec.trail = null; }
+            if (rec.pts.length >= 2) {
+              rec.trail = L.polyline(rec.pts.map((q) => q.ll), { color: TEAMS[p.tm].color, weight: 2, opacity: 0.4, dashArray: '2 7', lineCap: 'round' }).addTo(trails);
+            }
+          }
+        } else {
+          rec.mk.setLatLng(ll);
+        }
         if (rec.iconKey !== iconKey) { rec.mk.setIcon(makeIcon()); rec.iconKey = iconKey; }
       }
     });
-    for (const [i, rec] of mks) if (!seen.has(i)) { layer.removeLayer(rec.mk); mks.delete(i); }
+    for (const [i, rec] of mks) if (!seen.has(i)) { layer.removeLayer(rec.mk); if (rec.trail && trails) trails.removeLayer(rec.trail); mks.delete(i); }
+    if (stacks) movers.forEach((ll) => {
+      L.marker(ll, { icon: L.divIcon({ className: 'dest-x', iconSize: [22, 22], iconAnchor: [11, 11], html: '<span>✕</span>' }), interactive: false }).addTo(stacks);
+    });
     if (stacks && stacked) {
       Object.keys(counts).forEach((tk) => {
         if (counts[tk] < 4 || +tk < 0 || !MAP_POS[tk]) return;
