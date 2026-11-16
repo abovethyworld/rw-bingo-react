@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TILES, TEAMS } from './config.js';
+import { TILES, TEAMS, WIKI, tileDesc } from './config.js';
 import { asset, fmt, fmtTime, teamStats, tileProgress, whoGot } from './lib.js';
 
 export function useCountUp(value, ms = 900) {
@@ -19,10 +19,9 @@ export function useCountUp(value, ms = 900) {
 export function TileIcon({ idx, size = 26 }) {
   const t = TILES[idx];
   const [err, setErr] = useState(false);
-  const local = `icon-${idx}.png`;
-  // Tiles with a bundled local icon use it; the rest use the tile's wiki icon.
-  const LOCAL = [14, 15, 18, 21, 22, 24, 25, 27, 28, 30, 31, 32, 34, 37, 38, 39, 40, 41];
-  const src = LOCAL.includes(idx) ? asset('assets/' + local) : t.img;
+  // Every tile's icon comes from config's ICONS override (same as the live
+  // tracker): wiki URLs pass through, local asset paths resolve to the live site.
+  const src = asset(t.img);
   if (!src || err) return <span className="mono" style={{ width: size, height: size, fontSize: Math.max(11, size * 0.5) }}>{t.mono || t.t.slice(0, 2).toUpperCase()}</span>;
   return <img className="ticon" style={{ width: size, height: size }} src={src} alt="" loading="lazy" onError={() => setErr(true)} />;
 }
@@ -97,6 +96,8 @@ export function TileModal({ d, idx, doneSets, cutoff, facs, onClose, onPlayer })
           <span className="m-pts">{t.p} pts</span>
           <button className="x" onClick={onClose} aria-label="Close">✕</button>
         </div>
+        {tileDesc(idx) && <p className="tile-desc">{tileDesc(idx)}</p>}
+        {WIKI[idx] && <a className="wiki-btn" href={"https://oldschool.runescape.wiki/w/" + WIKI[idx]} target="_blank" rel="noopener">📖 Open the wiki page</a>}
         {TEAMS.map((tm, ti) => {
           const done = doneSets[ti].has(idx);
           const pr = tileProgress(d, ti, idx, cutoff, facs ? facs[ti] : null);

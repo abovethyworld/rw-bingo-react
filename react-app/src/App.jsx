@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { TEAMS, TILES, START, END } from './config.js';
+import { TEAMS, TILES, START, END, tileDesc } from './config.js';
 import { useTrackerData, useWom } from './data.js';
 import { asset, dayOf9, doneAt, fmtTime, liveDone, tlFac } from './lib.js';
 import { ErrorBoundary, Lightbox, TileModal, useScrollLock } from './components.jsx';
@@ -34,12 +34,31 @@ function RulesModal({ onClose }) {
         <p><b>1.</b> No leaking tile or event information prior to the start date, including captains to members.</p>
         <p><b>2.</b> Each participant must have the codeword and the current date in each screenshot for it to be counted.</p>
         <p><b>3.</b> Alts may not be used to complete tiles. You must use the iron account you signed up with.</p>
-        <p><b>4. Ironman integrity.</b> All players must play as if they are standard Ironman accounts. Players may only group for content that would be considered groupable for regular Ironman accounts. Group Ironman accounts are allowed, but all gameplay must still follow regular Ironman restrictions.</p>
-        <p><b>5. Stacking.</b> Stacking rewards from minigames or bosses is highly frowned upon. If you cannot process banked points beforehand, take before and after screenshots; the submission is accepted if the after screenshot has at least as much as the before.</p>
-        <p><b>6.</b> Each team member is expected to participate as best they can. If you need to be away, let your captain and team know ASAP.</p>
+        <p><b>4. Ironman integrity.</b> All players must play as if they are standard Ironman accounts. Players may only group for content that would be considered groupable for regular Ironman accounts (bossing, raids, minigames that allow grouping, etc.). Group Ironman accounts are allowed, but all gameplay must still follow the restrictions of a regular Ironman. Using any grouping features unique to Group Ironman mode for an advantage is strictly prohibited.</p>
+        <p><b>5. Stacking.</b> Stacking rewards from minigames or bosses is highly frowned upon. Let's try to keep it on even footing for all participants. If you cannot process your banked points or items beforehand, you can take a before and after screenshot of the points or banked items and include that in your submission. If the after screenshot has at least as much as the before screenshot, the submission will be accepted. It is also not allowed to exchange banked minigame rewards for points.</p>
+        <p><b>6.</b> Each team member is expected to participate as best they can. If you need to be away or something IRL occurs, let your captain and team know ASAP.</p>
         <p><b>7.</b> All clan rules and the ToS of both Jagex and Discord apply to this event.</p>
-        <p><b>8.</b> Group content within your team is encouraged; content outside your team is allowed this year, but put in a good faith effort to find people on your team first.</p>
-        <p><b>9.</b> Communicate with your team: what you're working on, and if you'll be away for part of the competition.</p>
+        <p><b>8.</b> Group content within your team is encouraged, and this year you are allowed to do content outside your team, but please put in a good faith effort to find people on your team first. This event is about making friends with new clan members you haven't had the chance to get to know yet.</p>
+        <p><b>9.</b> Communicate with your team. If you are working on a tile, let your team know. If you won't be able to play for part of the competition, let your captain know.</p>
+        <p className="rsec">Event preparation</p>
+        <p><b>OK to prep:</b></p>
+        <ul>
+          <li>Gauntlet / CG Chest</li>
+          <li>Moons of Peril Chest</li>
+          <li>Barrows Chest</li>
+          <li>Ecumenical Keys / Key Shards</li>
+          <li>Clue Scroll Boxes (max. 5 per tier)</li>
+        </ul>
+        <p><b>Not OK to prep:</b></p>
+        <ul>
+          <li>Raid Chests</li>
+          <li>Minigame Rolls (GotR, Wintertodt, Tempoross, etc.)</li>
+          <li>Unrefined Sailing Salvage</li>
+        </ul>
+        <p className="rsec">Tile information</p>
+        {TILES.map((t, i) => (
+          <p key={i}><b>{t.t} — {t.p} {t.p === 1 ? 'point.' : 'points.'}</b>{tileDesc(i) ? ' ' + tileDesc(i) : ''}</p>
+        ))}
       </div>
     </div>
   );
