@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { TILES, TEAMS, DROP_GOALS } from './config.js';
 import { asset, compact, fmt, fmtTime, placeLabel, standings, tileProgress, whoGot } from './lib.js';
 import { TeamBoardCard, TileIcon, ShotImg } from './components.jsx';
+import { useMe } from './me.js';
 
 /* ---------- Overview ---------- */
 export function Overview({ d, doneSets, onTile, wom, flashTiles }) {
@@ -110,6 +111,7 @@ export function TeamView({ d, doneSets, onTile, onPlayer }) {
 
 /* ---------- EHB / EHP ---------- */
 export function EhbView({ wom, womFailed, facs }) {
+  const me = useMe();
   const [q, setQ] = useState('');
   const [sortKey, setSortKey] = useState('ehb');
   const rows = useMemo(() => {
@@ -138,7 +140,7 @@ export function EhbView({ wom, womFailed, facs }) {
           <thead><tr><th>#</th><th>Player</th><th>Team</th><th><button className="thbtn" onClick={() => setSortKey('ehb')}>EHB</button></th><th><button className="thbtn" onClick={() => setSortKey('ehp')}>EHP</button></th><th><button className="thbtn" onClick={() => setSortKey('xp')}>XP gained</button></th></tr></thead>
           <tbody>
             {rows.map((p, i) => (
-              <tr key={p.name + i}><td className="mut">{i + 1}</td><td>{p.name}</td><td style={{ color: TEAMS[p.ti] ? TEAMS[p.ti].color : undefined }}>{p.team}</td><td>{p.ehb.toFixed(2)}</td><td>{p.ehp.toFixed(2)}</td><td>{fmt(p.xp)}</td></tr>
+              <tr key={p.name + i} className={p.name === me ? 'me-row' : undefined}><td className="mut">{i + 1}</td><td>{p.name}{p.name === me ? ' 🙋' : ''}</td><td style={{ color: TEAMS[p.ti] ? TEAMS[p.ti].color : undefined }}>{p.team}</td><td>{p.ehb.toFixed(2)}</td><td>{p.ehp.toFixed(2)}</td><td>{fmt(p.xp)}</td></tr>
             ))}
             {rows.length === 0 && <tr><td colSpan="6" className="mut">No players match that search.</td></tr>}
           </tbody>

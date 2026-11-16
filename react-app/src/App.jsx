@@ -7,13 +7,14 @@ import { soundEnabled, setSoundEnabled } from './weapons.js';
 import { NpcLayer, TitleTarget } from './npcs.jsx';
 import { Overview, TeamView, EhbView, MvpView, CaptainView, ChaseView } from './views1.jsx';
 import { ProgressView, MapView, ProofView, MineView } from './views2.jsx';
-import { FeedView, CompareView, PlayerView, RaceView } from './extras.jsx';
+import { FeedView, CompareView, PlayerView, RaceView, GazetteView } from './extras.jsx';
+import { useMe, setMe } from './me.js';
 
 const TABS = [
   ['overview', 'Overview'], ['team', 'Team View'], ['ehb', 'EHB/EHP'], ['mvp', 'MVP'],
   ['captain', "Captain's Table"], ['chase', 'Most Chased'], ['progress', 'Progress'], ['map', 'Map'],
   ['proof', '📸 Proof'], ['mine', 'My Tracker'], ['feed', 'Live Feed'], ['h2h', 'Head-to-Head'],
-  ['player', 'Players'], ['race', '🏁 Race'],
+  ['player', 'Players'], ['race', '🏁 Race'], ['gazette', '📰 Gazette'],
 ];
 const SPEEDS = { slow: 1000, normal: 4000, fast: 16000 };
 
@@ -173,6 +174,7 @@ export default function App() {
     setView('player');
   };
   const day = dayOf9(Date.now());
+  const me = useMe();
 
   return (
     <div className="page">
@@ -188,6 +190,10 @@ export default function App() {
           <button className="pill" onClick={() => setView('proof')}>📸 Proof</button>
           <button className="pill" onClick={() => setRules(true)}>📖 Rules</button>
           <button className="pill" onClick={() => { const on = !sound; setSound(on); setSoundEnabled(on); }}>{sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
+          <select className="pill me-pick" value={me} onChange={(e) => setMe(e.target.value)} aria-label="This is me — pick your name">
+            <option value="">🙋 This is me…</option>
+            {(d.PEOPLE || []).map((p) => <option key={p.n} value={p.n}>{p.n}</option>)}
+          </select>
         </div>
       </header>
       <NpcLayer />
@@ -214,6 +220,7 @@ export default function App() {
           {view === 'h2h' && <CompareView d={viewData} doneSets={doneSets} onTile={setTile} />}
           {view === 'player' && <PlayerView d={viewData} name={playerName} setName={setPlayerName} onTile={setTile} />}
           {view === 'race' && <RaceView d={viewData} doneSets={doneSets} onTile={setTile} />}
+          {view === 'gazette' && <GazetteView d={viewData} onTile={setTile} />}
         </ErrorBoundary>
       </main>
       <footer>
