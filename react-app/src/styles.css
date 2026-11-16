@@ -302,3 +302,27 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
   .trow .pbar{flex:1 1 100%;order:5}
   .head-stats-na{display:none}
 }
+
+/* Rotating weapon cursor (used with permission): desktop fine pointers
+   only; touch devices and reduced-motion keep the default cursor. The
+   --weapon-cursor value is set from weapons.js and swaps per tile click. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion: no-preference){
+  body, body *{cursor:var(--weapon-cursor,auto) !important}
+}
+/* Hitsplats: board tiles only. Each tile has 4 slots (centre, above,
+   lower-left, lower-right); a splat takes the first free slot, oldest is
+   replaced when full. Pointer-events off, removed by JS after the
+   animation: 1.1s, or 1.6s for a 73. */
+.board{position:relative}
+.hitsplat{position:absolute;aspect-ratio:24/23;translate:-50% -50%;pointer-events:none;z-index:6;background-position:center;background-repeat:no-repeat;background-size:contain;image-rendering:pixelated;animation:splatpop 1.1s ease-out forwards}
+.hitsplat.m73{animation:splatpop73 1.6s ease-out forwards}
+.hitsplat b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:#fff;-webkit-text-stroke:1px #000;text-shadow:0 0 3px #000,0 2px 2px #000}
+.hitsplat.max b{font-size:17px}
+.hitsplat.m73 b{font-size:20px}
+@keyframes splatpop{0%{opacity:0;transform:scale(.3)}14%{opacity:1;transform:scale(1.2)}30%{transform:scale(1)}72%{opacity:1;transform:translateY(-5px) scale(1)}100%{opacity:0;transform:translateY(-13px) scale(.96)}}
+@keyframes splatpop73{0%{opacity:0;transform:scale(.3)}14%{opacity:1;transform:scale(1.6)}32%{transform:scale(1.4)}72%{opacity:1;transform:translateY(-6px) scale(1.45)}100%{opacity:0;transform:translateY(-15px) scale(1.35)}}
+
+/* Attack effects (weapons.js): tile hurt flash, particle canvas, screen flash. */
+.cell.hurt::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,.8);border-radius:inherit;pointer-events:none;z-index:2}
+.fx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7}
+.fx-flash{position:fixed;inset:0;background:#f5c542;opacity:0;pointer-events:none;z-index:2500}

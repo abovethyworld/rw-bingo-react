@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { TILES, TEAMS, WIKI, tileDesc } from './config.js';
 import { asset, fmt, fmtTime, teamStats, tileProgress, whoGot } from './lib.js';
+import { spawnAttack } from './weapons.js';
 
 export function useCountUp(value, ms = 900) {
   const [v, setV] = useState(value);
@@ -34,7 +35,7 @@ export function Board({ doneSet, onTile, flashTiles }) {
         return (
           <button key={i} type="button" role="gridcell" aria-label={`${t.t}${done ? ' — done' : ''}`}
             className={'cell' + (done ? ' done' : '') + (flashTiles && flashTiles.has(i) ? ' flash' : '')}
-            onClick={() => onTile(i)}>
+            onClick={(e) => { spawnAttack(e.currentTarget.parentElement, e.currentTarget); onTile(i); }}>
             <TileIcon idx={i} size={24} />
             <span className="cell-name">{t.t}</span>
             <span className="cell-pts">{t.p} pts</span>

@@ -3,6 +3,7 @@ import { TEAMS, TILES, START, END, tileDesc } from './config.js';
 import { useTrackerData, useWom } from './data.js';
 import { asset, dayOf9, doneAt, fmtTime, liveDone, tlFac } from './lib.js';
 import { ErrorBoundary, Lightbox, TileModal, useScrollLock } from './components.jsx';
+import { soundEnabled, setSoundEnabled } from './weapons.js';
 import { Overview, TeamView, EhbView, MvpView, CaptainView, ChaseView } from './views1.jsx';
 import { ProgressView, MapView, ProofView, MineView } from './views2.jsx';
 import { FeedView, CompareView, PlayerView, RaceView } from './extras.jsx';
@@ -88,6 +89,7 @@ export default function App() {
   const [view, setView] = useState('overview');
   const [tile, setTile] = useState(null);
   const [rules, setRules] = useState(false);
+  const [sound, setSound] = useState(soundEnabled());
   const [playerName, setPlayerName] = useState(null);
   const [tl, setTl] = useState({ active: false, playing: false, pos: 0, speed: 'normal' });
   const [flash, setFlash] = useState(new Set());
@@ -147,6 +149,7 @@ export default function App() {
         <div className="hero-btns">
           <button className="pill" onClick={() => setView('proof')}>📸 Proof</button>
           <button className="pill" onClick={() => setRules(true)}>📖 Rules</button>
+          <button className="pill" onClick={() => { const on = !sound; setSound(on); setSoundEnabled(on); }}>{sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
         </div>
       </header>
       {error && !live && <div className="note-bar">{error}</div>}
