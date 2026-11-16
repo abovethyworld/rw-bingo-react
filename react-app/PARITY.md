@@ -205,3 +205,98 @@ roster names + RSNs + captains, and every Team View progress label.
   `?team=buying` lands on the React Overview instead of that team's view.
   Behaviour difference, not a data gap; left as-is with the other
   documented one-page-app deviations.
+
+
+## Custom cursor + tile attacks (Nov 16, 2026)
+
+Used with permission (a friend of the clan built the original toy and said
+we could use it). Our own implementation in `src/weapons.js`; weapon icons
+and sounds are OSRS Wiki files, bundled locally.
+
+**Cursor.** On desktop fine pointers the mouse pointer is a weapon icon,
+site-wide (off for touch and for prefers-reduced-motion). The cursor
+always shows the NEXT weapon you will attack with: after every board-tile
+attack a new weapon is picked by weighted random and becomes the cursor.
+All five icons are preloaded at startup so swaps never flicker. Weapons
+(weighted pick; accuracy roll first, then uniform 1..max; a failed roll
+is a 0):
+
+| Weapon | Weight | Max | Acc | Hotspot | Behaviour |
+|---|---|---|---|---|---|
+| Abyssal whip | 60 | 42 | 0.78 | 3 3 | one hit |
+| Dragon dagger | 10 | 36 | 0.81 | 12 1 | two hits at once, rolled separately |
+| Armadyl godsword | 10 | 73 | 0.89 | 28 2 | one hit; if it lands, 1/3 of the time it is exactly 73, else 1..72 |
+| Granite maul | 10 | 41 | 0.78 | 6 6 | two hits at once, rolled separately |
+| Dragon claws | 10 | 36 | 0.78 | 18 2 | four hits: 2 now, 2 more 600ms later, real claws pattern (below) |
+
+Claws pattern: up to 4 accuracy rolls; the first that lands sets the
+pattern — slot 1: base a in [max/2, max-1], hits a, a/2, a/4, a/4+1;
+slot 2: base 3/8..7/8 of max, hits 0, a, a/2, a/2+1; slot 3: base
+1/4..3/4 of max, hits 0, 0, a, a+1; slot 4 alone: one normal roll. All
+four miss: 2 in 3 it still deals two 1s in a scattered pattern
+([1,1,0,0], [0,0,1,1], [1,0,1,0] or [0,1,0,1]); 1 in 3 all zeros.
+
+**Attacks land on board tiles only** (Overview's three boards and the
+Team View board — both render through the one `Board` component). No
+attacks from buttons, tabs, tables, the map, or anywhere else, and the
+tile popup still opens on the same click: every effect is
+pointer-events:none and cleans itself up.
+
+**Hitsplats.** Each tile has 4 splat slots (centre, above, lower-left,
+lower-right, as % of the tile). A splat takes the first free slot; when
+all four are busy the oldest is replaced. Multi-hit weapons fill slots in
+order; claws' second pair takes the next slots 600ms later. Live splats
+are capped at 16. Splat classes: a roll of 0 = blue miss splat (the
+in-game zero sprite); a normal hit = the in-game damage sprite; damage
+>= the weapon's max = max-hit splat (drawn in code, orange burst),
+slightly bigger; exactly 73 = the m73 class — bigger scale animation,
+lives 1600ms instead of 1100ms. Numbers are white, heavy weight, black
+outline, over the splat. Splat size scales with tile size.
+
+**Effects layer (desktop pointers only).**
+- Particle bursts on every landed hit at the splat's position: count
+  6 + floor(dmg/4), speed 260 + dmg*6, gold/white squares with gravity
+  and fade on one shared canvas per board (removed when the last
+  particle dies; capped at 260 live particles). A 73 bursts double
+  count at 1.35x speed.
+- Screen flash: gold overlay at 18% opacity fading over 450ms on a 73;
+  8% over 300ms on a weapon-max hit.
+- Screen shake: magnitude 2 + dmg*0.1 px, ~300ms decaying WAAPI
+  transform on `<main>` (the modal layer lives outside `<main>`, so an
+  open popup never shakes). Uses the attack's biggest hit; never stacks.
+- Tile hurt flash: the clicked tile flashes white for ~70ms (a CSS
+  overlay class, removed after 95ms).
+- Touch taps on tiles get splats only — no bursts, flash or shake.
+- prefers-reduced-motion turns all of it off, cursor included.
+
+**Sounds.** Real OSRS sounds from the OSRS Wiki, bundled in `public/`:
+whip = `Abyssal_whip_special_attack.wav` (the wiki has no plain whip
+attack file; this is the whip's own crack), AGS = `Godsword_special_attack.wav`,
+gmaul = `Granite_maul_attack.wav`, claws = `Dragon_claws_special_attack_1/2/3.wav`
+played at 0 / 410 / 670ms, DDS = `Godsword_attack_with_stab.wav` (the
+DDS puncture sound is not on the wiki; a stab attack sound is the closest
+substitute). Volumes: hit .5, specs .7-.8, times a 0.5 master. A weapon's
+sound only plays with that weapon's attack. Sound is OFF by default:
+the "🔇 Sound off / 🔊 Sound on" pill in the header toggles it, persisted
+in localStorage (`rw-sound`). Sounds only ever play inside the tile
+click handler; playback failures are caught and swallowed. Sounds are
+not gated by reduced-motion, only by the toggle.
+
+**Verification (headless Chrome on muse-vm, chrome-debug rig).** Parity
+20/20 and icons 49/49 still pass. With Math.random stubbed to a known
+whip hit: tile flashes hurt, exactly one `dmg` splat showing 22 in the
+centre slot, burst canvas present, shake animation running on `<main>`,
+tile popup opens and closes on Escape. Hammering one tile never shows
+more than 4 splats in it; splats are all gone after their lifetime; a
+tab click spawns none. Ten real-random clicks showed 4 different cursor
+weapons. With the random queue rigged to an AGS 73: cursor showed the
+godsword at hotspot 28 2, the splat was class `m73` with text 73, the
+gold flash peaked at 0.18 opacity, and the splat was still alive at
+1350ms and gone by 2050ms. Sound toggled on + tile click: zero console
+errors (all 12 cursor/sound files serve HTTP 200). Phone width 390px:
+no overflow, 147 board cells. Reduced-motion emulation: no cursor
+variable, no splats, no canvas, no flash. One honest gap: this headless
+Chrome reports no hover/pointer at all, so the computed body cursor
+reads `auto` there even though the `--weapon-cursor` variable is set and
+swapping; the cursor rule itself is in the built CSS behind
+`(hover:hover) and (pointer:fine)`, which a real desktop satisfies.
