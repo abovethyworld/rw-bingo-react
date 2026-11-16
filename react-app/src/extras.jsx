@@ -110,7 +110,7 @@ export function PlayerView({ d, name, setName, onTile }) {
         </div>
         {heat && <p>XP this week: <b>{fmt(heat.g.reduce((x, y) => x + y, 0))}</b> — best day {(d.HEAT.days || [])[heat.g.indexOf(Math.max(...heat.g))] || ''} ({compact(Math.max(...heat.g))})</p>}
         {grind.length > 0 && <><h4>Top grinds</h4><div className="chips">{grind.slice(0, 6).map((g, i) => <button key={i} className="mini-tile" onClick={() => onTile(g.tile)}><TileIcon idx={g.tile} size={20} />{TILES[g.tile].t}: {fmt(g.v)} {g.u}</button>)}</div></>}
-        {person.rt && person.rt.length > 1 && <><h4>Today's tour</h4><p className="mut">{[...new Set(person.rt)].map((t) => TILES[t].t).join(' → ')}</p></>}
+        {person.rt && person.rt.length > 1 && <><h4>Today's tour</h4><p className="mut">{[...new Set(person.rt)].map((t) => TILES[t].t).join(' → ')}</p><p className="mut">Stops travelled today: <b>{person.rt.length}</b></p></>}
       </section>
       <div className="grid2">
         <section className="tcard"><h2>🎁 Drops ({claims.length})</h2>
@@ -164,6 +164,48 @@ export function RaceView({ d, doneSets, onTile }) {
             {r.leader && <span className="pick-prog" style={{ color: TEAMS[r.leader.ti].color }}>{TEAMS[r.leader.ti].name} — {r.leader.eta <= END ? fmtTime(r.leader.eta, true) : 'after the event'}</span>}
           </button>
         ))}
+      </section>
+    </div>
+  );
+}
+
+/* ---------- Daily Gazette ---------- */
+export function GazetteView({ d, onTile }) {
+  const now = new Date();
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const shotsToday = (d.shots || []).filter((s) => s.t >= dayStart).slice().sort((a, b) => b.t - a.t);
+  const headline = shotsToday[0] || (d.shots || []).slice().sort((a, b) => b.t - a.t)[0];
+  const photo = shotsToday.find((s) => s.img) || (d.shots || []).filter((s) => s.img).slice().sort((a, b) => b.t - a.t)[0];
+  const heat = d.HEAT || { days: [], players: [] };
+  const dayIdx = heat.days.findIndex((x) => x.endsWith(' ' + now.getDate()));
+  let topXp = null;
+  if (dayIdx >= 0) heat.players.forEach((p) => { const v = p.g[dayIdx] || 0; if (!topXp || v > topXp.v) topXp = { n: p.n, tm: p.tm, v }; });
+  let longest = null;
+  (d.PEOPLE || []).forEach((p) => { if (p.rt && (!longest || p.rt.length > longest.rt.length)) longest = p; });
+  let chased = null;
+  Object.keys(d.TILESTATS || {}).forEach((k) => { const tot = (d.TILESTATS[k].tot || []).reduce((a, b) => a + b, 0); if (!chased || tot > chased.tot) chased = { tile: +k, tot, u: d.TILESTATS[k].u }; });
+  const marksToday = (d.timeline || []).filter((e) => e.t >= dayStart);
+  return (
+    <div className="view-enter">
+      <section className="tcard gazette">
+        <div className="gaz-head">📰 The Daily Gazette</div>
+        <div className="mut small">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} — Raven's Watch Fall Bingo</div>
+        {headline ? (
+          <h3 className="gaz-headline">{headline.p} lands {headline.item}{headline.tile != null && TILES[headline.tile] ? <> on <button className="linklike" onClick={() => onTile(headline.tile)}>{TILES[headline.tile].t}</button></> : ''}</h3>
+        ) : <h3 className="gaz-headline">A quiet day on the board</h3>}
+        <div className="gaz-grid">
+          <div><div className="gaz-k">Tiles finished today</div><div className="gaz-v">{marksToday.length ? marksToday.map((e, i) => <span key={i}><span style={{ color: TEAMS[e.team].color }}>{TEAMS[e.team].name}</span> — {TILES[e.tile].t}{i < marksToday.length - 1 ? ' · ' : ''}</span>) : 'None yet'}</div></div>
+          {topXp && <div><div className="gaz-k">Biggest XP day</div><div className="gaz-v"><span style={{ color: TEAMS[topXp.tm].color }}>{topXp.n}</span> — {compact(topXp.v)} XP</div></div>}
+          {longest && longest.rt && <div><div className="gaz-k">Longest journey</div><div className="gaz-v"><span style={{ color: TEAMS[longest.tm].color }}>{longest.n}</span> — {longest.rt.length} stops across Gielinor</div></div>}
+          {chased && <div><div className="gaz-k">Most worked tile</div><div className="gaz-v"><button className="linklike" onClick={() => onTile(chased.tile)}>{TILES[chased.tile].t}</button> — {fmt(chased.tot)} {chased.u} between the teams</div></div>}
+        </div>
+        {photo && (
+          <figure className="gaz-photo">
+            <img src={asset(photo.img)} alt={photo.item} loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(photo.img) }))} />
+            <figcaption>{photo.p} — {photo.item} · {fmtTime(photo.t, true)}</figcaption>
+          </figure>
+        )}
+        <p className="mut small">Fresh edition every morning, written by the data itself.</p>
       </section>
     </div>
   );

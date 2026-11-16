@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import { TILES, TEAMS, MAP_POS, DROP_GOALS } from './config.js';
 import { asset, compact, fmt, fmtDay, fmtTime, pointsFor, tileProgress } from './lib.js';
 import { TileIcon, ShotImg } from './components.jsx';
+import { useMe } from './me.js';
 
 /* ---------- Progress: momentum + timeline feed + heat map ---------- */
 export function ProgressView({ d, onTile }) {
@@ -87,6 +88,10 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
   const peopleRef = useRef(null);
   const stackRef = useRef(null);
   const trailRef = useRef(null);
+  const beamRef = useRef(null);
+  const [follow, setFollow] = useState(null);
+  const [spectate, setSpectate] = useState(false);
+  const me = useMe();
   const [tick, setTick] = useState(0);
   const [bubbleStart, setBubbleStart] = useState(0);
   const [zoom, setZoom] = useState(0);
@@ -117,6 +122,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const mk = L.marker(latLng(p[0], p[1]), { icon, title: t.t }).addTo(map);
       mk.on('click', () => onTile(i));
     });
+    beamRef.current = L.layerGroup().addTo(map);
     trailRef.current = L.layerGroup().addTo(map);
     peopleRef.current = L.layerGroup().addTo(map);
     stackRef.current = L.layerGroup().addTo(map);
@@ -175,9 +181,9 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const off = slotPx(k);
       const pt = map.project(latLng(base[0], base[1]), map.getZoom());
       const ll = map.unproject([pt.x + off[0], pt.y + off[1]], map.getZoom());
-      const iconKey = (showBubble.has(i) ? 'b' : '') + '|' + (focus === i ? 'f' : '') + '|' + p.av + '|' + p.tm;
+      const iconKey = (showBubble.has(i) ? 'b' : '') + '|' + (focus === i ? 'f' : '') + '|' + (p.n === me ? 'me' : '') + '|' + p.av + '|' + p.tm;
       const makeIcon = () => L.divIcon({
-        className: 'pfp-wrap' + (focus === i ? ' focus' : ''), iconSize: [40, 40], iconAnchor: [20, 20],
+        className: 'pfp-wrap' + (focus === i ? ' focus' : '') + (p.n === me ? ' me' : ''), iconSize: [40, 40], iconAnchor: [20, 20],
         html: `<div class="pfp" style="border-color:${TEAMS[p.tm].color}"><img src="${p.av}" alt="">${showBubble.has(i) && p.b ? `<span class="pfp-bubble show">${p.b}</span>` : ''}</div>`,
       });
       const rec = mks.get(i);
@@ -241,8 +247,38 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const ll = map.unproject([pt.x + 60, pt.y], map.getZoom());
       L.marker(ll, { icon: L.divIcon({ className: 'stack-chip', iconSize: [30, 30], iconAnchor: [15, 15], html: `<div class="chip-n" title="${rest.map((p) => p.n).join(', ')}">💤 ${rest.length}</div>` }) }).addTo(stacks);
     }
+    if (follow != null) {
+      const rec = mks.get(follow);
+      if (rec) map.panTo(rec.mk.getLatLng(), { animate: true, duration: 1.2 });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d, tick, bubbleStart, zoom, cutoff, focus]);
+  }, [d, tick, bubbleStart, zoom, cutoff, focus, follow, me]);
+
+  // loot beams: a beam rises on a tile's pin for ~25 min after a drop
+  useEffect(() => {
+    const beams = beamRef.current; if (!beams) return;
+    beams.clearLayers();
+    if (cutoff != null) return;
+    const fresh = {};
+    d.shots.forEach((s) => { if (s.tile != null && s.team != null && Date.now() - s.t < 25 * 60000 && (!fresh[s.tile] || s.t > fresh[s.tile].t)) fresh[s.tile] = s; });
+    Object.values(fresh).forEach((s) => {
+      const p = MAP_POS[s.tile]; if (!p) return;
+      L.marker(latLng(p[0], p[1]), { icon: L.divIcon({ className: 'beam-wrap', iconSize: [12, 96], iconAnchor: [6, 96], html: `<div class="beam" style="--bc:${TEAMS[s.team].color}"></div>` }), interactive: false }).addTo(beams);
+    });
+  }, [d, cutoff]);
+
+  // spectate: hop to a random active player every 30s
+  useEffect(() => {
+    if (!spectate) return;
+    const hop = () => {
+      const act = d.PEOPLE.map((p, i) => ({ p, i })).filter(({ p }) => (p.rt && p.rt.length >= 2) || p.t >= 0);
+      if (act.length) { const pick = act[Math.floor(Math.random() * act.length)]; setFollow(pick.i); setFocus(pick.i); }
+    };
+    hop();
+    const id = setInterval(hop, 30000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spectate]);
 
   const hits = q ? d.PEOPLE.map((p, i) => ({ p, i })).filter(({ p }) => p.n.toLowerCase().includes(q.toLowerCase()) || (p.r || '').toLowerCase().includes(q.toLowerCase())).slice(0, 8) : [];
   const goPerson = (i) => {
@@ -251,8 +287,9 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
     const tile = personTile(p);
     const base = tile >= 0 && MAP_POS[tile] ? MAP_POS[tile] : REST;
     map.flyTo(latLng(base[0], base[1]), Math.max(map.getZoom(), 1), { duration: 1.2 });
-    if (onPerson) setTimeout(() => onPerson(p.n), 1300);
   };
+  const fp = focus != null ? d.PEOPLE[focus] : null;
+  const fShots = fp ? d.shots.filter((s) => s.p === fp.n).slice().sort((a, b) => a.t - b.t) : [];
   return (
     <div className="view-enter">
       <section className="tcard">
@@ -263,10 +300,28 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
             {hits.length > 0 && <div className="map-drop">{hits.map(({ p, i }) => <button key={i} onClick={() => goPerson(i)}><img src={p.av} alt="" />{p.n}<span className="mut">{p.r}</span></button>)}</div>}
           </div>
           <span className="legend">{TEAMS.map((tm, ti) => <span key={ti}><img className="cc-ico" src={asset(['assets/cc-buying.png', 'assets/cc-unpossible.png', 'assets/cc-2b.png'][ti])} alt="" />{tm.name}</span>)}</span>
+          <button className={'btn' + (spectate ? ' on' : '')} onClick={() => { const on = !spectate; setSpectate(on); if (!on) setFollow(null); }}>🎲 Spectate</button>
         </div>
         <div ref={ref} className="map-el" />
-        <p className="mut small">Pins are tiles, round tokens are people. Tokens sit on the tile each player is working, and everyone travels their day's route stop by stop, gliding across the map, then rests on their current tile before setting off again.</p>
+        {follow != null && d.PEOPLE[follow] && <div className="follow-bar">📍 Following <b style={{ color: TEAMS[d.PEOPLE[follow].tm].color }}>{d.PEOPLE[follow].n}</b><span className="mut">{(() => { const t = personTile(d.PEOPLE[follow]); return t >= 0 && TILES[t] ? ' — at ' + TILES[t].t : ' — resting at Lumbridge'; })()}</span><button className="btn" onClick={() => { setFollow(null); setSpectate(false); }}>Stop</button></div>}
+        <p className="mut small">Pins are tiles, round tokens are people. Tokens sit on the tile each player is working, and everyone travels their day's route stop by stop, gliding across the map, then rests on their current tile before setting off again. A beam of light marks a tile where a drop just landed.</p>
       </section>
+      {fp && (
+        <section className="tcard">
+          <h2>🧭 {fp.n}'s day</h2>
+          <div className="tabs-row">
+            {follow === focus
+              ? <button className="btn" onClick={() => { setFollow(null); setSpectate(false); }}>⏹ Stop following</button>
+              : <button className="btn" onClick={() => setFollow(focus)}>📍 Follow them</button>}
+            {onPerson && <button className="btn" onClick={() => onPerson(fp.n)}>Player card →</button>}
+            <button className="btn" onClick={() => { setFocus(null); setFollow(null); }}>Close</button>
+          </div>
+          {fp.rt && fp.rt.length >= 2
+            ? <ol className="journey">{fp.rt.map((t, k) => <li key={k}><button className="linklike" onClick={() => onTile(t)}>{TILES[t] ? TILES[t].t : 'Tile ' + t}</button></li>)}</ol>
+            : <p className="mut">No route recorded today. They are {fp.t >= 0 && TILES[fp.t] ? 'working ' + TILES[fp.t].t : 'resting at Lumbridge'}.</p>}
+          {fShots.length > 0 && <ul className="strip-list">{fShots.map((s, k) => <li key={k}><span className="mut">{fmtTime(s.t)}</span> {s.item}{s.tile != null && TILES[s.tile] ? <span className="mut"> — {TILES[s.tile].t}</span> : ''}</li>)}</ul>}
+        </section>
+      )}
     </div>
   );
 }
@@ -290,8 +345,15 @@ export function ProofView({ d, doneSets, onPlayer }) {
   const [status, setStatus] = useState('all');
   const [missingOnly, setMissingOnly] = useState(false);
   const [q, setQ] = useState('');
+  const [showIdx, setShowIdx] = useState(-1);
   const adj = useMemo(() => shotAdjustedProg(d), [d]);
   const teamsToShow = team === 'all' ? [0, 1, 2] : [+team];
+  const showPhotos = useMemo(() => d.shots.filter((s) => s.img).slice().sort((a, b) => b.t - a.t), [d]);
+  useEffect(() => {
+    if (showIdx < 0) return;
+    const id = setInterval(() => setShowIdx((i) => (i + 1) % Math.max(1, showPhotos.length)), 3500);
+    return () => clearInterval(id);
+  }, [showIdx >= 0, showPhotos.length]);
   return (
     <div className="view-enter proof-view">
       <div className="tabs-row wrap">
@@ -300,6 +362,7 @@ export function ProofView({ d, doneSets, onPlayer }) {
         <span className="sep" />
         {[['all', 'All tiles'], ['done', '✅ Done'], ['open', '⬜ Not done']].map(([k, label]) => <button key={k} className={'tabbtn' + (status === k ? ' on' : '')} onClick={() => setStatus(k)}>{label}</button>)}
         <button className={'tabbtn' + (missingOnly ? ' on' : '')} onClick={() => setMissingOnly(!missingOnly)}>❌ Missing proof</button>
+        <button className="tabbtn" onClick={() => setShowIdx(0)}>▶ Slideshow</button>
         <input className="search inline" placeholder="Search player / item / tile…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search proof" />
       </div>
       {teamsToShow.map((ti) => (
@@ -340,6 +403,13 @@ export function ProofView({ d, doneSets, onPlayer }) {
           </div>
         </section>
       ))}
+      {showIdx >= 0 && showPhotos[showIdx] && (
+        <div className="slideshow" onClick={() => setShowIdx((showIdx + 1) % showPhotos.length)}>
+          <button className="x ss-x" aria-label="Close slideshow" onClick={(e) => { e.stopPropagation(); setShowIdx(-1); }}>✕</button>
+          <img src={asset(showPhotos[showIdx].img)} alt={showPhotos[showIdx].item} />
+          <div className="ss-cap"><b>{showPhotos[showIdx].p}</b> — {showPhotos[showIdx].item}<span className="mut"> · {showPhotos[showIdx].tile != null && TILES[showPhotos[showIdx].tile] ? TILES[showPhotos[showIdx].tile].t + ' · ' : ''}{fmtTime(showPhotos[showIdx].t, true)} · {showIdx + 1} of {showPhotos.length} · tap for next</span></div>
+        </div>
+      )}
     </div>
   );
 }

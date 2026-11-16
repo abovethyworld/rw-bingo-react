@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TILES, TEAMS, WIKI, tileDesc } from './config.js';
+import { TILES, TEAMS, WIKI, DROP_GOALS, tileDesc } from './config.js';
 import { asset, fmt, fmtTime, teamStats, tileProgress, whoGot } from './lib.js';
 import { spawnAttack } from './weapons.js';
 
@@ -27,7 +27,7 @@ export function TileIcon({ idx, size = 26 }) {
   return <img className="ticon" style={{ width: size, height: size }} src={src} alt="" loading="lazy" onError={() => setErr(true)} />;
 }
 
-export function Board({ doneSet, onTile, flashTiles, hotTiles }) {
+export function Board({ doneSet, onTile, flashTiles, hotTiles, raceTiles }) {
   return (
     <div className="board" role="grid" aria-label="Bingo board">
       {TILES.map((t, i) => {
@@ -40,6 +40,7 @@ export function Board({ doneSet, onTile, flashTiles, hotTiles }) {
             <span className="cell-name">{t.t}</span>
             <span className="cell-pts">{t.p} pts</span>
             {done && <span className="cell-check" aria-hidden="true">✓</span>}
+            {!done && raceTiles && raceTiles.has(i) && <span className="cell-race" aria-hidden="true">🔥</span>}
           </button>
         );
       })}
@@ -64,6 +65,12 @@ export function TeamBoardCard({ d, ti, doneSet, onTile, ehbTotal, flashTiles }) 
     .filter((L) => L.missing.length >= 1 && L.missing.length <= 2)
     .sort((a, b) => a.missing.length - b.missing.length);
   const hotTiles = new Set(near.flatMap((L) => L.missing));
+  const raceTiles = new Set();
+  Object.keys(DROP_GOALS).forEach((k) => {
+    const goal = DROP_GOALS[k];
+    const close = [0, 1, 2].filter((x) => { const c = (d.prog && d.prog[k] && d.prog[k][x]) || 0; return c > 0 && goal - c <= 2; });
+    if (close.length >= 2 && !doneSet.has(+k)) raceTiles.add(+k);
+  });
   return (
     <section className="tcard" style={{ '--tc': tm.color }}>
       <header className="tcard-head">
@@ -77,7 +84,7 @@ export function TeamBoardCard({ d, ti, doneSet, onTile, ehbTotal, flashTiles }) 
         </div>
       </header>
       {near.length > 0 && <div className="linewatch">🎯 Close to a line: {near.slice(0, 3).map((L) => `${L.name} (${L.missing.length} away)`).join(' · ')}</div>}
-      <Board doneSet={doneSet} onTile={onTile} flashTiles={flashTiles} hotTiles={hotTiles} />
+      <Board doneSet={doneSet} onTile={onTile} flashTiles={flashTiles} hotTiles={hotTiles} raceTiles={raceTiles} />
     </section>
   );
 }
