@@ -22,6 +22,7 @@ export function FeedView({ d, onTile }) {
         {TEAMS.map((tm, ti) => <button key={ti} className={'tabbtn' + (team === String(ti) ? ' on' : '')} style={{ '--tc': tm.color }} onClick={() => setTeam(String(ti))}>{tm.name}</button>)}
       </div>
       <section className="tcard">
+        {shown.length === 0 && <p className="mut">Nothing logged yet — drops and screenshots will show up here as they happen.</p>}
         <ul className="strip-list">
           {shown.slice(0, 120).map((r, i) => (
             <li key={i}><span className="mut">{fmtTime(r.t, true)}</span> <span>{r.kind}</span> <button className="linklike" style={{ color: TEAMS[r.ti] ? TEAMS[r.ti].color : undefined }} onClick={() => r.tile != null && onTile(r.tile)}>{r.txt}</button>{r.img && <img className="shot-thumb" src={asset(r.img)} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(r.img) }))} />}</li>
@@ -154,6 +155,7 @@ export function RaceView({ d, doneSets, onTile }) {
       <p className="mut">Predictions from pace so far: each team's progress per day, projected forward. A straight-line guess — grinds are never straight lines.</p>
       <section className="tcard">
         <h2>🏁 Who finishes first?</h2>
+        {rows.length === 0 && <p className="mut">No predictions yet — no open tile has enough pace data.</p>}
         {rows.map((r) => (
           <button key={r.idx} className="pick-row" onClick={() => onTile(r.idx)}>
             <TileIcon idx={r.idx} size={24} />

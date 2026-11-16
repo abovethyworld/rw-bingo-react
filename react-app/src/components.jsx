@@ -23,7 +23,7 @@ export function TileIcon({ idx, size = 26 }) {
   // Tiles with a bundled local icon use it; the rest use the tile's wiki icon.
   const LOCAL = [14, 15, 18, 21, 22, 24, 25, 27, 28, 30, 31, 32, 34, 37, 38, 39, 40, 41];
   const src = LOCAL.includes(idx) ? asset('assets/' + local) : t.img;
-  if (!src || err) return <span className="mono" style={{ width: size, height: size, fontSize: size * 0.42 }}>{t.mono || t.t.slice(0, 2).toUpperCase()}</span>;
+  if (!src || err) return <span className="mono" style={{ width: size, height: size, fontSize: Math.max(11, size * 0.5) }}>{t.mono || t.t.slice(0, 2).toUpperCase()}</span>;
   return <img className="ticon" style={{ width: size, height: size }} src={src} alt="" loading="lazy" onError={() => setErr(true)} />;
 }
 
@@ -69,7 +69,17 @@ export function TeamBoardCard({ d, ti, doneSet, onTile, ehbTotal, flashTiles }) 
   );
 }
 
+export function useScrollLock(active = true) {
+  useEffect(() => {
+    if (!active) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [active]);
+}
+
 export function TileModal({ d, idx, doneSets, cutoff, facs, onClose, onPlayer }) {
+  useScrollLock(idx != null);
   useEffect(() => {
     const h = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', h);
@@ -124,6 +134,14 @@ export function Lightbox() {
     window.addEventListener('rw-shot', h);
     return () => window.removeEventListener('rw-shot', h);
   }, []);
+  useEffect(() => {
+    if (!src) return;
+    const h = (e) => { if (e.key === 'Escape') setSrc(null); };
+    window.addEventListener('keydown', h);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; };
+  }, [src]);
   if (!src) return null;
   const copy = async () => {
     try {
