@@ -218,22 +218,24 @@ function ensureCanvas(boardEl) {
   fx = { board: boardEl, canvas, ctx: canvas.getContext('2d'), parts: [], raf: 0, last: 0 };
   return fx;
 }
-function burst(boardEl, x, y, dmg, big) {
+function burstParts(boardEl, x, y, count, speed) {
   const f = ensureCanvas(boardEl);
   const r = boardEl.getBoundingClientRect();
   if (f.canvas.width !== Math.round(r.width) || f.canvas.height !== Math.round(r.height)) {
     f.canvas.width = Math.max(1, Math.round(r.width));
     f.canvas.height = Math.max(1, Math.round(r.height));
   }
-  let count = 6 + Math.floor(dmg / 4);
-  if (big) count *= 2;
-  const speed = (260 + dmg * 6) * (big ? 1.35 : 1);
   for (let i = 0; i < count && f.parts.length < MAX_PARTS; i++) {
     const ang = Math.random() * Math.PI * 2;
     const sp = speed * (0.25 + Math.random() * 0.75);
     f.parts.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - speed * 0.35, life: 0, ttl: 450 + Math.random() * 350, size: 1.5 + Math.random() * 2.2, gold: Math.random() < 0.65 });
   }
   if (!f.raf) { f.last = performance.now(); f.raf = requestAnimationFrame(stepFx); }
+}
+function burst(boardEl, x, y, dmg, big) {
+  let count = 6 + Math.floor(dmg / 4);
+  if (big) count *= 2;
+  burstParts(boardEl, x, y, count, (260 + dmg * 6) * (big ? 1.35 : 1));
 }
 function stepFx(now) {
   const f = fx;
@@ -278,10 +280,9 @@ function screenFlash(opacity, ms) {
 
 // Brief decaying shake on the main content (the modal layer lives outside
 // <main>, so an open popup never shakes). Magnitude 2 + dmg*0.1 px.
-function screenShake(dmg) {
+function shakeMag(mag) {
   const main = document.querySelector('main');
   if (!main || main.getAnimations().length) return;
-  const mag = 2 + dmg * 0.1;
   const frames = [];
   const steps = 6;
   for (let i = 0; i <= steps; i++) {
@@ -290,26 +291,43 @@ function screenShake(dmg) {
   }
   try { main.animate(frames, { duration: 300, easing: 'ease-out' }); } catch {}
 }
+function screenShake(dmg) { shakeMag(2 + dmg * 0.1); }
+
+// The training dummy's death effects, mirroring the source design's KO
+// call sites: a 36-particle burst at the dummy, a light gold flash, and a
+// shake. Desktop fine pointers only, like the rest of the effects layer;
+// the dummy itself sits outside <main>, so it never shakes with the page.
+export function koEffects(containerEl) {
+  if (!containerEl || reducedMotion() || coarsePointer()) return;
+  burstParts(containerEl, (containerEl.clientWidth || 60) / 2, (containerEl.clientHeight || 130) * 0.45, 36, 650);
+  screenFlash(0.08, 300);
+  shakeMag(5);
+}
 
 // --- The attack ---------------------------------------------------------------
-// One attack on a board tile. Effects never block the tile's own click:
-// splats and particles are pointer-events:none and clean themselves up.
-// Desktop pointers get the full set; touch taps get splats only (no
-// bursts, flash or shake); reduced motion turns every visual effect off.
-// Sounds are not motion: they play whenever the toggle is on.
-export function spawnAttack(boardEl, cellEl) {
-  if (!boardEl || !cellEl) return;
+// One attack on a target element inside a board/container element.
+// Effects never block the target's own click: splats and particles are
+// pointer-events:none and clean themselves up. Desktop pointers get the
+// full set; touch taps get splats only (no bursts, flash or shake);
+// reduced motion turns every visual effect off. Sounds are not motion:
+// they play whenever the toggle is on. The optional hooks.onBatch(hits,
+// weapon, isLast) fires as each batch of hits lands — synchronously for
+// the first batch, 600ms later for the claws second pair — so a target
+// with HP (the training dummy) can take the damage; isLast marks the
+// final batch of the attack, and only then may the target die.
+function performAttack(boardEl, targetEl, hooks) {
+  if (!boardEl || !targetEl) return;
   const rm = reducedMotion();
   const fullFx = !rm && !coarsePointer();
   const { weapon, hits } = attackRolls();
   weaponSounds(weapon);
   if (!rm) {
-    cellEl.classList.add('hurt');
-    setTimeout(() => cellEl.classList.remove('hurt'), 95);
-    const showHits = (pair) => {
+    targetEl.classList.add('hurt');
+    setTimeout(() => targetEl.classList.remove('hurt'), 95);
+    const showHits = (pair, last) => {
       let sawMax = false, saw73 = false, top = 0;
       for (const dmg of pair) {
-        const placed = spawnSplat(cellEl, boardEl, weapon, dmg);
+        const placed = spawnSplat(targetEl, boardEl, weapon, dmg);
         if (!placed) continue;
         if (placed.kind === 'm73') saw73 = true;
         else if (placed.kind === 'max') sawMax = true;
@@ -321,14 +339,28 @@ export function spawnAttack(boardEl, cellEl) {
         else if (sawMax) screenFlash(0.08, 300);
         if (top > 0) screenShake(top);
       }
+      if (hooks && hooks.onBatch) hooks.onBatch(pair, weapon, last);
     };
     if (weapon.hits === 'claws') {
-      showHits(hits.slice(0, 2));
+      showHits(hits.slice(0, 2), false);
       const rest = hits.slice(2);
-      setTimeout(() => { if (!reducedMotion()) showHits(rest); }, 600);
+      setTimeout(() => { if (!reducedMotion()) showHits(rest, true); }, 600);
     } else {
-      showHits(hits);
+      showHits(hits, true);
     }
   }
   if (!rm) applyWeapon(rollWeapon());
+}
+
+// One attack on a board tile.
+export function spawnAttack(boardEl, cellEl) {
+  performAttack(boardEl, cellEl, null);
+}
+
+// One attack on the training dummy. Reduced motion makes dummy clicks do
+// nothing at all — no damage, no sound, no cursor swap: the dummy is a
+// static picture there, exactly as the brief rules.
+export function spawnDummyAttack(containerEl, figEl, hooks) {
+  if (reducedMotion()) return;
+  performAttack(containerEl, figEl, hooks);
 }
