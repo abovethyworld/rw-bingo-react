@@ -46,6 +46,7 @@ export function Overview({ d, doneSets, onTile, wom, flashTiles }) {
       </div>
       <section className="tcard">
         <h2>🎁 Items logged</h2>
+        <div className="tbl-wrap wide">
         <table className="tbl">
           <thead><tr><th>Item</th><th>Player</th><th>Team</th><th>From</th><th>When</th><th></th></tr></thead>
           <tbody>
@@ -61,6 +62,7 @@ export function Overview({ d, doneSets, onTile, wom, flashTiles }) {
             ))}
           </tbody>
         </table>
+        </div>
         {d.claims.length > 15 && <button className="btn" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show all ${d.claims.length}`}</button>}
       </section>
     </div>
@@ -131,14 +133,17 @@ export function EhbView({ wom, womFailed, facs }) {
         <h2>EHB / EHP — every player</h2>
         <p className="mut small">EHB and EHP are separate buckets on Wise Old Man: EHB tracks bossing efficiency, EHP tracks skilling efficiency.</p>
         <input className="search" placeholder="Search a player…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search players" />
+        <div className="tbl-wrap wide">
         <table className="tbl">
           <thead><tr><th>#</th><th>Player</th><th>Team</th><th><button className="thbtn" onClick={() => setSortKey('ehb')}>EHB</button></th><th><button className="thbtn" onClick={() => setSortKey('ehp')}>EHP</button></th><th><button className="thbtn" onClick={() => setSortKey('xp')}>XP gained</button></th></tr></thead>
           <tbody>
             {rows.map((p, i) => (
               <tr key={p.name + i}><td className="mut">{i + 1}</td><td>{p.name}</td><td style={{ color: TEAMS[p.ti] ? TEAMS[p.ti].color : undefined }}>{p.team}</td><td>{p.ehb.toFixed(2)}</td><td>{p.ehp.toFixed(2)}</td><td>{fmt(p.xp)}</td></tr>
             ))}
+            {rows.length === 0 && <tr><td colSpan="6" className="mut">No players match that search.</td></tr>}
           </tbody>
         </table>
+        </div>
       </section>
     </div>
   );
@@ -236,6 +241,7 @@ export function ChaseView({ d, onTile }) {
   return (
     <div className="view-enter">
       <p className="mut">The tiles everyone is grinding, ranked by total work across all three teams. Tap a tile for the full picture.</p>
+      {cards.length === 0 && <p className="mut">No grind data yet — nothing has been logged on any tile.</p>}
       <div className="chase-grid">
         {cards.map((c) => {
           const max = Math.max(...c.tot, 1);

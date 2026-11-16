@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { TEAMS, TILES, START, END } from './config.js';
 import { useTrackerData, useWom } from './data.js';
 import { asset, dayOf9, doneAt, fmtTime, liveDone, tlFac } from './lib.js';
-import { ErrorBoundary, Lightbox, TileModal } from './components.jsx';
+import { ErrorBoundary, Lightbox, TileModal, useScrollLock } from './components.jsx';
 import { Overview, TeamView, EhbView, MvpView, CaptainView, ChaseView } from './views1.jsx';
 import { ProgressView, MapView, ProofView, MineView } from './views2.jsx';
 import { FeedView, CompareView, PlayerView, RaceView } from './extras.jsx';
@@ -16,6 +16,7 @@ const TABS = [
 const SPEEDS = { slow: 1000, normal: 4000, fast: 16000 };
 
 function RulesModal({ onClose }) {
+  useScrollLock();
   useEffect(() => { const h = (e) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
   return (
     <div className="backdrop" onClick={onClose}>

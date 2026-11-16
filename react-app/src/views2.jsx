@@ -35,6 +35,7 @@ export function ProgressView({ d, onTile }) {
           {[0, 0.25, 0.5, 0.75, 1].map((f) => <g key={f}><line x1={PL} x2={W - 8} y1={Y(pMax * f)} y2={Y(pMax * f)} className="grid" /><text x={4} y={Y(pMax * f) + 4} className="axl">{Math.round(pMax * f)}</text></g>)}
           {steps.map((s, ti) => <path key={ti} d={pathFor(s)} fill="none" stroke={TEAMS[ti].color} strokeWidth="2.5" />)}
           {steps.map((s, ti) => s.slice(1).map((p, i) => <circle key={ti + '-' + i} cx={X(p.t)} cy={Y(p.pts)} r="5" fill={TEAMS[ti].color} className="mom-hit" onClick={() => onTile(p.tile)}><title>{TEAMS[ti].name} — {TILES[p.tile].t}: {p.pts} pts, {fmtTime(p.t, true)}</title></circle>))}
+          {steps.map((s, ti) => s.slice(1).map((p, i) => <circle key={'hit-' + ti + '-' + i} cx={X(p.t)} cy={Y(p.pts)} r="13" fill="transparent" className="mom-hit" onClick={() => onTile(p.tile)}><title>{TEAMS[ti].name} — {TILES[p.tile].t}: {p.pts} pts, {fmtTime(p.t, true)}</title></circle>))}
         </svg>
         <div className="legend">{TEAMS.map((tm, ti) => <span key={ti}><i className="dot" style={{ background: tm.color }} />{tm.name}</span>)}</div>
       </section>
@@ -111,7 +112,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
     map.setView([9664, 2496], -1);
     TILES.forEach((t, i) => {
       const p = MAP_POS[i]; if (!p) return;
-      const icon = L.divIcon({ className: 'map-node', iconSize: [30, 30], iconAnchor: [15, 15], html: `<div class="node-badge">${t.img ? `<img src="${t.img}" alt="">` : ''}</div>` });
+      const icon = L.divIcon({ className: 'map-node', iconSize: [40, 40], iconAnchor: [20, 20], html: `<div class="node-badge">${t.img ? `<img src="${t.img}" alt="">` : ''}</div>` });
       const mk = L.marker(latLng(p[0], p[1]), { icon, title: t.t }).addTo(map);
       mk.on('click', () => onTile(i));
     });
@@ -154,7 +155,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const ll = map.unproject([pt.x + off[0], pt.y + off[1]], map.getZoom());
       const bubble = showBubble.has(i) && p.b ? `<span class="pfp-bubble show">${p.b}</span>` : '';
       const icon = L.divIcon({
-        className: 'pfp-wrap' + (focus === i ? ' focus' : ''), iconSize: [30, 30], iconAnchor: [15, 15],
+        className: 'pfp-wrap' + (focus === i ? ' focus' : ''), iconSize: [40, 40], iconAnchor: [20, 20],
         html: `<div class="pfp" style="border-color:${TEAMS[p.tm].color}"><img src="${p.av}" alt="">${bubble}</div>`,
       });
       const mk = L.marker(ll, { icon, title: p.n });
@@ -309,9 +310,11 @@ export function MineView({ d }) {
       <p className="mut">The main tracker plus every screenshot sent in. Drops count here the moment there's a screenshot, even before anyone updates a sheet. The main tracker stays the official scoreboard.</p>
       <section className="tcard">
         <h2>Points — sheet vs screenshots</h2>
+        <div className="tbl-wrap">
         <table className="tbl"><thead><tr><th>Team</th><th>Sheet points</th><th>With screenshots</th></tr></thead>
           <tbody>{rows.map((r, i) => <tr key={i}><td style={{ color: r.tm.color }}>{r.tm.name}</td><td className="pts">{r.sp}</td><td className="pts">{r.ap}{r.ap > r.sp ? <span className="gain"> (+{r.ap - r.sp} from screenshots)</span> : ''}{r.gained.length ? <div className="gain small">Screenshot-complete: {r.gained.join(', ')}</div> : null}</td></tr>)}</tbody>
         </table>
+        </div>
       </section>
       <section className="tcard">
         <h2>📸 Screenshot log</h2>
