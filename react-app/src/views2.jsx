@@ -230,7 +230,7 @@ export function ProofView({ d, doneSets, onPlayer }) {
   const adj = useMemo(() => shotAdjustedProg(d), [d]);
   const teamsToShow = team === 'all' ? [0, 1, 2] : [+team];
   return (
-    <div className="view-enter">
+    <div className="view-enter proof-view">
       <div className="tabs-row wrap">
         <button className={'tabbtn' + (team === 'all' ? ' on' : '')} onClick={() => setTeam('all')}>All teams</button>
         {TEAMS.map((tm, ti) => <button key={ti} className={'tabbtn' + (team === String(ti) ? ' on' : '')} style={{ '--tc': tm.color }} onClick={() => setTeam(String(ti))}>{tm.name}</button>)}
@@ -306,7 +306,7 @@ export function MineView({ d }) {
   }, [d]);
   const gaps = d.GAPS || [];
   return (
-    <div className="view-enter">
+    <div className="view-enter mine-view">
       <p className="mut">The main tracker plus every screenshot sent in. Drops count here the moment there's a screenshot, even before anyone updates a sheet. The main tracker stays the official scoreboard.</p>
       <section className="tcard">
         <h2>Points — sheet vs screenshots</h2>
