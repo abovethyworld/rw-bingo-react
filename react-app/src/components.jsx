@@ -1,0 +1,159 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { TILES, TEAMS } from './config.js';
+import { asset, fmt, fmtTime, teamStats, tileProgress, whoGot } from './lib.js';
+
+export function useCountUp(value, ms = 900) {
+  const [v, setV] = useState(value);
+  const prev = useRef(value);
+  useEffect(() => {
+    const from = prev.current, to = value; prev.current = value;
+    if (from === to || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(to); return; }
+    let raf; const t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / ms); setV(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, ms]);
+  return v;
+}
+
+export function TileIcon({ idx, size = 26 }) {
+  const t = TILES[idx];
+  const [err, setErr] = useState(false);
+  const local = `icon-${idx}.png`;
+  // Tiles with a bundled local icon use it; the rest use the tile's wiki icon.
+  const LOCAL = [14, 15, 18, 21, 22, 24, 25, 27, 28, 30, 31, 32, 34, 37, 38, 39, 40, 41];
+  const src = LOCAL.includes(idx) ? asset('assets/' + local) : t.img;
+  if (!src || err) return <span className="mono" style={{ width: size, height: size, fontSize: size * 0.42 }}>{t.mono || t.t.slice(0, 2).toUpperCase()}</span>;
+  return <img className="ticon" style={{ width: size, height: size }} src={src} alt="" loading="lazy" onError={() => setErr(true)} />;
+}
+
+export function Board({ doneSet, onTile, flashTiles }) {
+  return (
+    <div className="board" role="grid" aria-label="Bingo board">
+      {TILES.map((t, i) => {
+        const done = doneSet.has(i);
+        return (
+          <button key={i} type="button" role="gridcell" aria-label={`${t.t}${done ? ' — done' : ''}`}
+            className={'cell' + (done ? ' done' : '') + (flashTiles && flashTiles.has(i) ? ' flash' : '')}
+            onClick={() => onTile(i)}>
+            <TileIcon idx={i} size={24} />
+            <span className="cell-name">{t.t}</span>
+            <span className="cell-pts">{t.p} pts</span>
+            {done && <span className="cell-check" aria-hidden="true">✓</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function TeamBoardCard({ d, ti, doneSet, onTile, ehbTotal, flashTiles }) {
+  const tm = TEAMS[ti];
+  const s = teamStats(doneSet);
+  const pts = useCountUp(s.pts);
+  return (
+    <section className="tcard" style={{ '--tc': tm.color }}>
+      <header className="tcard-head">
+        <img className="tcard-img" src={asset(tm.img)} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        <div>
+          <h3 style={{ color: tm.color }}>{tm.name}</h3>
+          <div className="tcard-sub">{s.tiles} tiles · {s.lines} lines · {s.pct}% of the board</div>
+        </div>
+        <div className="tcard-pts"><span className="big">{pts}</span><span className="mut"> pts</span>
+          {ehbTotal != null && <div className="ehb-line">{ehbTotal.toFixed(1)} EHB</div>}
+        </div>
+      </header>
+      <Board doneSet={doneSet} onTile={onTile} flashTiles={flashTiles} />
+      <div className="mut small">Skips left: {3 - (d.SHEET.skips[ti] || 0)} of 3</div>
+    </section>
+  );
+}
+
+export function TileModal({ d, idx, doneSets, cutoff, facs, onClose, onPlayer }) {
+  useEffect(() => {
+    const h = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [onClose]);
+  if (idx == null) return null;
+  const t = TILES[idx];
+  const who = whoGot(d, idx, cutoff);
+  return (
+    <div className="backdrop" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={t.t} onClick={(e) => e.stopPropagation()}>
+        <div className="m-head">
+          <TileIcon idx={idx} size={34} />
+          <h2>{t.t}</h2>
+          <span className="m-pts">{t.p} pts</span>
+          <button className="x" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+        {TEAMS.map((tm, ti) => {
+          const done = doneSets[ti].has(idx);
+          const pr = tileProgress(d, ti, idx, cutoff, facs ? facs[ti] : null);
+          const pct = pr.goal ? Math.min(100, (pr.v / pr.goal) * 100) : (done ? 100 : 0);
+          return (
+            <div key={ti} className="m-row">
+              <span className="m-team" style={{ color: tm.color }}>{tm.name}</span>
+              <span className={'m-state' + (done ? ' done' : '')}>{done ? '✓ Done' : pr.label}</span>
+              <span className="pbar"><span style={{ width: pct + '%', background: done ? '#e6cc80' : tm.color }} /></span>
+            </div>
+          );
+        })}
+        <h4 className="m-sub">Who got what</h4>
+        {who.length === 0 && <p className="mut">Nothing logged yet.</p>}
+        <ul className="who-list">
+          {who.map((r, i) => (
+            <li key={i}>
+              {r.ic && <img className="item-ico" src={asset(r.ic)} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+              <button className="linklike" onClick={() => onPlayer && onPlayer(r.name)} style={{ color: TEAMS[r.ti] ? TEAMS[r.ti].color : undefined }}>{r.name}</button>
+              <span> — {r.item}{r.n > 1 ? ' ×' + r.n : ''}</span>
+              {r.t ? <span className="mut"> · {fmtTime(r.t, true)}</span> : null}
+              {r.img && <img className="shot-thumb" src={asset(r.img)} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(r.img) }))} />}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+export function Lightbox() {
+  const [src, setSrc] = useState(null);
+  useEffect(() => {
+    const h = (e) => setSrc(e.detail);
+    window.addEventListener('rw-shot', h);
+    return () => window.removeEventListener('rw-shot', h);
+  }, []);
+  if (!src) return null;
+  const copy = async () => {
+    try {
+      const r = await fetch(src); const b = await r.blob();
+      await navigator.clipboard.write([new ClipboardItem({ [b.type]: b })]);
+    } catch { window.open(src, '_blank'); }
+  };
+  return (
+    <div className="lightbox" onClick={() => setSrc(null)}>
+      <img src={src} alt="Drop screenshot" />
+      <div className="lb-bar" onClick={(e) => e.stopPropagation()}>
+        <button onClick={copy}>⧉ Copy picture</button>
+        <a href={src} target="_blank" rel="noopener">Open full size</a>
+        <button onClick={() => setSrc(null)}>Close</button>
+      </div>
+    </div>
+  );
+}
+
+export function ShotImg({ s, cls = 'shot-thumb' }) {
+  if (!s.img) return null;
+  return <img className={cls} src={asset(s.img)} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(s.img) }))} />;
+}
+
+export function ErrorBoundary({ children, label }) {
+  const [err, setErr] = useState(null);
+  if (err) return <div className="tcard"><h2>{label || 'This section'}</h2><p className="mut">Something broke in this section — the rest of the tracker still works. <button onClick={() => setErr(null)}>Retry</button></p></div>;
+  return <BoundaryInner onErr={setErr}>{children}</BoundaryInner>;
+}
+class BoundaryInner extends React.Component {
+  componentDidCatch(e) { this.props.onErr(e); }
+  render() { return this.props.children; }
+}
