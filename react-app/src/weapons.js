@@ -179,6 +179,7 @@ function spawnSplat(cellEl, boardEl, weapon, dmg) {
   const size = kind === 'max' ? base * (50 / 44) : kind === 'm73' ? base * (56 / 44) : base;
   const el = document.createElement('span');
   el.className = 'hitsplat ' + kind;
+  if (reducedMotion()) el.style.animation = 'none';
   el.style.left = SLOTS[idx][0] + '%';
   el.style.top = SLOTS[idx][1] + '%';
   el.style.width = size + 'px';
@@ -309,7 +310,8 @@ export function koEffects(containerEl) {
 // Effects never block the target's own click: splats and particles are
 // pointer-events:none and clean themselves up. Desktop pointers get the
 // full set; touch taps get splats only (no bursts, flash or shake);
-// reduced motion turns every visual effect off. Sounds are not motion:
+// reduced motion calms the effects but the hit, splats and damage
+// always land. Sounds are not motion:
 // they play whenever the toggle is on. The optional hooks.onBatch(hits,
 // weapon, isLast) fires as each batch of hits lands — synchronously for
 // the first batch, 600ms later for the claws second pair — so a target
@@ -324,7 +326,8 @@ function performAttack(boardEl, targetEl, hooks) {
   if (!rm) {
     targetEl.classList.add('hurt');
     setTimeout(() => targetEl.classList.remove('hurt'), 95);
-    const showHits = (pair, last) => {
+  }
+  const showHits = (pair, last) => {
       let sawMax = false, saw73 = false, top = 0;
       for (const dmg of pair) {
         const placed = spawnSplat(targetEl, boardEl, weapon, dmg);
@@ -344,12 +347,11 @@ function performAttack(boardEl, targetEl, hooks) {
     if (weapon.hits === 'claws') {
       showHits(hits.slice(0, 2), false);
       const rest = hits.slice(2);
-      setTimeout(() => { if (!reducedMotion()) showHits(rest, true); }, 600);
+      setTimeout(() => showHits(rest, true), 600);
     } else {
       showHits(hits, true);
     }
-  }
-  if (!rm) applyWeapon(rollWeapon());
+  applyWeapon(rollWeapon());
 }
 
 // One attack on a board tile.
@@ -357,10 +359,9 @@ export function spawnAttack(boardEl, cellEl) {
   performAttack(boardEl, cellEl, null);
 }
 
-// One attack on the training dummy. Reduced motion makes dummy clicks do
-// nothing at all — no damage, no sound, no cursor swap: the dummy is a
-// static picture there, exactly as the brief rules.
+// One attack on an NPC or the title. Hits always land: reduced motion
+// only calms the effects layer (no bursts, flash, shake or wobble), it
+// never swallows the attack itself.
 export function spawnDummyAttack(containerEl, figEl, hooks) {
-  if (reducedMotion()) return;
   performAttack(containerEl, figEl, hooks);
 }
