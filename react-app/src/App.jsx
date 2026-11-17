@@ -16,7 +16,9 @@ function WeaponFollower() {
   const [w, setW] = useState(null);
   const ref = useRef(null);
   useEffect(() => {
-    if (weaponCursorCssActive()) return; // the real cursor is the weapon
+    // The follower IS the cursor now: browsers (Safari especially) apply
+    // custom CSS cursors unreliably, so once a real mouse moves we hide
+    // the system cursor (html.wf-on) and the weapon rides the pointer.
     setW(ensureWeapon());
     const onW = (e) => setW(WEAPONS.find((x) => x.id === e.detail) || currentWeapon());
     window.addEventListener('rw-weapon', onW);
@@ -24,13 +26,15 @@ function WeaponFollower() {
     const move = (e) => {
       if (e.pointerType !== 'mouse') return;
       const el = ref.current; if (!el) return;
-      if (!shown) { el.style.opacity = '1'; shown = true; }
-      el.style.transform = `translate(${e.clientX + 2}px, ${e.clientY + 4}px)`;
+      if (!shown) { el.style.opacity = '1'; shown = true; document.documentElement.classList.add('wf-on'); }
+      const cur = currentWeapon();
+      const hs = cur ? cur.hotspot : [3, 3];
+      el.style.transform = `translate(${e.clientX - hs[0]}px, ${e.clientY - hs[1]}px)`;
     };
     const leave = () => { const el = ref.current; if (el) el.style.opacity = '0'; shown = false; };
     window.addEventListener('pointermove', move);
     document.documentElement.addEventListener('pointerleave', leave);
-    return () => { window.removeEventListener('rw-weapon', onW); window.removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); };
+    return () => { window.removeEventListener('rw-weapon', onW); window.removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); document.documentElement.classList.remove('wf-on'); };
   }, []);
   if (!w) return null;
   return <img ref={ref} className="weapon-follower" src={import.meta.env.BASE_URL + w.file} alt="" aria-hidden="true" />;
