@@ -193,7 +193,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const boatIcon = L.divIcon({ className: 'boat-wrap', iconSize: [34, 34], iconAnchor: [17, 17], html: '<div class="boat">⛵</div>' });
       const rec = mks.get(i);
       if (!rec) {
-        const mk = L.marker(ll, { icon: makeIcon(), title: p.n });
+        const mk = L.marker(ll, { icon: makeIcon(), title: p.n, zIndexOffset: 1000 });
         mk.on('click', () => onPerson && onPerson(p.n));
         mk.addTo(layer);
         mks.set(i, { mk, iconKey, tile, pts: [] });
@@ -251,14 +251,14 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
         const off = slotPx(3);
         const pt = map.project(latLng(base[0], base[1]), map.getZoom());
         const ll = map.unproject([pt.x + off[0], pt.y + off[1]], map.getZoom());
-        L.marker(ll, { icon: L.divIcon({ className: 'stack-chip', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="chip-n">+${counts[tk] - 3}</div>` }) }).addTo(stacks);
+        L.marker(ll, { icon: L.divIcon({ className: 'stack-chip', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="chip-n">+${counts[tk] - 3}</div>` }), zIndexOffset: 900 }).addTo(stacks);
       });
     }
     const rest = d.PEOPLE.filter((p) => p.t === -1);
     if (rest.length && !stacked && stacks) {
       const pt = map.project(latLng(REST[0], REST[1]), map.getZoom());
       const ll = map.unproject([pt.x + 60, pt.y], map.getZoom());
-      L.marker(ll, { icon: L.divIcon({ className: 'stack-chip', iconSize: [30, 30], iconAnchor: [15, 15], html: `<div class="chip-n" title="${rest.map((p) => p.n).join(', ')}">💤 ${rest.length}</div>` }) }).addTo(stacks);
+      L.marker(ll, { icon: L.divIcon({ className: 'stack-chip', iconSize: [30, 30], iconAnchor: [15, 15], html: `<div class="chip-n" title="${rest.map((p) => p.n).join(', ')}">💤 ${rest.length}</div>` }), zIndexOffset: 900 }).addTo(stacks);
     }
     if (follow != null) {
       const rec = mks.get(follow);
