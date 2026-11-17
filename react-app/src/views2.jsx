@@ -5,6 +5,7 @@ import { TILES, TEAMS, MAP_POS, DROP_GOALS } from './config.js';
 import { asset, compact, fmt, fmtDay, fmtTime, pointsFor, tileProgress } from './lib.js';
 import { TileIcon, ShotImg } from './components.jsx';
 import { useMe } from './me.js';
+import { SEA_LEGS } from './sealegs.js';
 
 /* ---------- Progress: momentum + timeline feed + heat map ---------- */
 export function ProgressView({ d, onTile }) {
@@ -181,11 +182,13 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const off = slotPx(k);
       const pt = map.project(latLng(base[0], base[1]), map.getZoom());
       const ll = map.unproject([pt.x + off[0], pt.y + off[1]], map.getZoom());
-      const iconKey = (showBubble.has(i) ? 'b' : '') + '|' + (focus === i ? 'f' : '') + '|' + (p.n === me ? 'me' : '') + '|' + p.av + '|' + p.tm;
+      const cheer = cheers[i] && cheers[i].until > Date.now() ? cheers[i] : null;
+      const iconKey = (showBubble.has(i) ? 'b' : '') + '|' + (focus === i ? 'f' : '') + '|' + (p.n === me ? 'me' : '') + '|' + (cheer ? 'lvl' + cheer.skill : '') + '|' + p.av + '|' + p.tm;
       const makeIcon = () => L.divIcon({
-        className: 'pfp-wrap' + (focus === i ? ' focus' : '') + (p.n === me ? ' me' : ''), iconSize: [40, 40], iconAnchor: [20, 20],
-        html: `<div class="pfp" style="border-color:${TEAMS[p.tm].color}"><img src="${p.av}" alt="">${showBubble.has(i) && p.b ? `<span class="pfp-bubble show">${p.b}</span>` : ''}</div>`,
+        className: 'pfp-wrap' + (focus === i ? ' focus' : '') + (p.n === me ? ' me' : '') + (cheer ? ' lvl' : ''), iconSize: [40, 40], iconAnchor: [20, 20],
+        html: `<div class="pfp" style="border-color:${TEAMS[p.tm].color}"><img src="${p.av}" alt="">${cheer ? `<span class="pfp-bubble show lvl">🎆 Advanced a ${cheer.skill} level!</span>` : showBubble.has(i) && p.b ? `<span class="pfp-bubble show">${p.b}</span>` : ''}</div>`,
       });
+      const boatIcon = L.divIcon({ className: 'boat-wrap', iconSize: [34, 34], iconAnchor: [17, 17], html: '<div class="boat">⛵</div>' });
       const rec = mks.get(i);
       if (!rec) {
         const mk = L.marker(ll, { icon: makeIcon(), title: p.n });
@@ -199,7 +202,8 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
           const b = map.project(ll, map.getZoom());
           const dist = Math.hypot(a.x - b.x, a.y - b.y);
           const el = rec.mk.getElement();
-          if (el && dist > 520) {
+          const isSea = rec.tile >= 0 && tile >= 0 && SEA_LEGS.has(Math.min(rec.tile, tile) + '-' + Math.max(rec.tile, tile));
+          if (el && dist > 520 && !isSea) {
             el.style.transition = 'none';
             rec.mk.setLatLng(ll);
             void el.offsetWidth;
@@ -208,7 +212,8 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
             setTimeout(() => el.classList.remove('tp-in'), 800);
           } else {
             rec.mk.setLatLng(ll);
-            if (el) { el.classList.add('walking'); setTimeout(() => el.classList.remove('walking'), 3500); }
+            if (isSea) { rec.boatUntil = Date.now() + 3400; rec.mk.setIcon(boatIcon); }
+            else if (el) { el.classList.add('walking'); setTimeout(() => el.classList.remove('walking'), 3500); }
           }
           movers.push(ll);
           rec.tile = tile;
@@ -224,7 +229,13 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
         } else {
           rec.mk.setLatLng(ll);
         }
-        if (rec.iconKey !== iconKey) { rec.mk.setIcon(makeIcon()); rec.iconKey = iconKey; }
+        if (rec.boatUntil && Date.now() < rec.boatUntil) {
+          rec.iconKey = iconKey; // still sailing; the face returns on landfall
+        } else if (rec.boatUntil) {
+          rec.boatUntil = 0;
+          rec.mk.setIcon(makeIcon());
+          rec.iconKey = iconKey;
+        } else if (rec.iconKey !== iconKey) { rec.mk.setIcon(makeIcon()); rec.iconKey = iconKey; }
       }
     });
     for (const [i, rec] of mks) if (!seen.has(i)) { layer.removeLayer(rec.mk); if (rec.trail && trails) trails.removeLayer(rec.trail); mks.delete(i); }
@@ -252,7 +263,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       if (rec) map.panTo(rec.mk.getLatLng(), { animate: true, duration: 1.2 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d, tick, bubbleStart, zoom, cutoff, focus, follow, me]);
+  }, [d, tick, bubbleStart, zoom, cutoff, focus, follow, me, cheers]);
 
   // loot beams: a beam rises on a tile's pin for ~25 min after a drop
   useEffect(() => {
@@ -266,6 +277,31 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       L.marker(latLng(p[0], p[1]), { icon: L.divIcon({ className: 'beam-wrap', iconSize: [12, 96], iconAnchor: [6, 96], html: `<div class="beam" style="--bc:${TEAMS[s.team].color}"></div>` }), interactive: false }).addTo(beams);
     });
   }, [d, cutoff]);
+
+  // level-up fireworks: new LEVELUPS entries (baked by the sync from
+  // Wise Old Man XP crossings) get a gold bubble + pulse on the token,
+  // plus a toast. First load seeds the seen set so history stays quiet.
+  const [cheers, setCheers] = useState({});
+  const seenLvl = useRef(null);
+  useEffect(() => {
+    const entries = d.LEVELUPS || [];
+    if (seenLvl.current === null) {
+      seenLvl.current = new Set(entries.filter((e) => Date.now() - e.t > 10 * 60000).map((e) => e.p + '|' + e.skill + '|' + e.lvl));
+    }
+    entries.forEach((e) => {
+      const key = e.p + '|' + e.skill + '|' + e.lvl;
+      if (seenLvl.current.has(key)) return;
+      seenLvl.current.add(key);
+      if (Date.now() - e.t > 30 * 60000 || cutoff != null) return;
+      const i = d.PEOPLE.findIndex((p) => p.n === e.p || p.r === e.p || (p.n || '').toLowerCase() === (e.p || '').toLowerCase());
+      if (i < 0) return;
+      const skillName = (e.skill || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      setCheers((c) => ({ ...c, [i]: { skill: skillName, lvl: e.lvl, until: Date.now() + 9000 } }));
+      setTimeout(() => setCheers((c) => { const n = { ...c }; delete n[i]; return n; }), 9500);
+      window.dispatchEvent(new CustomEvent('rw-toast', { detail: { title: `🎆 ${e.p} levelled up!`, sub: `${skillName} ${e.lvl}` } }));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d]);
 
   // spectate: hop to a random active player every 30s
   useEffect(() => {
@@ -302,7 +338,23 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
           <span className="legend">{TEAMS.map((tm, ti) => <span key={ti}><img className="cc-ico" src={asset(['assets/cc-buying.png', 'assets/cc-unpossible.png', 'assets/cc-2b.png'][ti])} alt="" />{tm.name}</span>)}</span>
           <button className={'btn' + (spectate ? ' on' : '')} onClick={() => { const on = !spectate; setSpectate(on); if (!on) setFollow(null); }}>🎲 Spectate</button>
         </div>
-        <div className="map-wrap"><div ref={ref} className="map-el" /><div className={'tod ' + (() => { const h = new Date().getHours(); return h >= 17 && h < 20 ? 'golden' : (h >= 20 || h < 6) ? 'night' : ''; })()} aria-hidden="true" /></div>
+        <div className="map-wrap"><div ref={ref} className="map-el" /><div className={'tod ' + (() => { const h = new Date().getHours(); return h >= 17 && h < 20 ? 'golden' : (h >= 20 || h < 6) ? 'night' : ''; })()} aria-hidden="true" />
+          <div className="minimap" role="button" aria-label="Minimap — tap to jump the map there" onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const gx = 1024 + ((e.clientX - r.left) / r.width) * 2944;
+            const gy = 4160 - ((e.clientY - r.top) / r.height) * 2048;
+            const map = mapRef.current; if (map) map.flyTo(latLng(gx, gy), Math.max(map.getZoom(), 0), { duration: 1 });
+          }}>
+            <img src={asset('assets/gielinor-sailing.jpg')} alt="" />
+            {TILES.map((t, i) => MAP_POS[i] ? <span key={'mt' + i} className="mm-tile" style={{ left: ((MAP_POS[i][0] - 1024) / 2944 * 100) + '%', top: ((4160 - MAP_POS[i][1]) / 2048 * 100) + '%' }} /> : null)}
+            {d.PEOPLE.map((p, i) => {
+              let t = personTile(p);
+              if (cutoff == null && p.rt && p.rt.length >= 2) { const idx = Math.floor((tick + i * 3) / 8) % (p.rt.length + 2); if (idx < p.rt.length) t = p.rt[idx]; }
+              if (t == null || t < 0 || !MAP_POS[t]) return null;
+              return <span key={'mp' + i} className="mm-dot" style={{ left: ((MAP_POS[t][0] - 1024) / 2944 * 100) + '%', top: ((4160 - MAP_POS[t][1]) / 2048 * 100) + '%', background: TEAMS[p.tm].color }} title={p.n} />;
+            })}
+          </div>
+        </div>
         {follow != null && d.PEOPLE[follow] && <div className="follow-bar">📍 Following <b style={{ color: TEAMS[d.PEOPLE[follow].tm].color }}>{d.PEOPLE[follow].n}</b><span className="mut">{(() => { const t = personTile(d.PEOPLE[follow]); return t >= 0 && TILES[t] ? ' — at ' + TILES[t].t : ' — resting at Lumbridge'; })()}</span><button className="btn" onClick={() => { setFollow(null); setSpectate(false); }}>Stop</button></div>}
         <p className="mut small">Pins are tiles, round tokens are people. Tokens sit on the tile each player is working, and everyone travels their day's route stop by stop, gliding across the map, then rests on their current tile before setting off again. A beam of light marks a tile where a drop just landed.</p>
       </section>
