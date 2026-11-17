@@ -38,7 +38,12 @@ h2{font-size:19px;margin:0 0 12px;font-weight:900} h4{margin:14px 0 6px}
 .hero-btns{display:flex;gap:10px;margin-left:auto}
 
 /* view tabs — HTML .tabs (text tabs, white underline) */
-.tabs{display:flex;gap:26px;margin-top:20px;border-bottom:1px solid var(--hair);overflow-x:auto;padding:0;scrollbar-width:thin}
+.tabs{display:flex;gap:26px;margin-top:20px;border-bottom:1px solid var(--hair);flex-wrap:wrap;padding:0}
+.nav-group{position:relative;display:inline-flex}
+.nav-menu{position:absolute;top:calc(100% + 8px);left:-8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:2px;z-index:700;min-width:180px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.nav-menu .tab{text-align:left;padding:9px 10px;border-bottom:none;border-radius:8px;min-height:40px}
+.nav-menu .tab:hover{background:rgba(255,255,255,.06)}
+.nav-menu .tab.on{color:var(--gold)}
 .tab{white-space:nowrap;background:none;border:none;border-bottom:2.5px solid transparent;color:var(--mut);font-weight:900;font-size:16.5px;padding:10px 2px 12px;border-radius:0;min-height:40px}
 .tab.on{color:#fff;border-bottom-color:#fff}
 
@@ -153,6 +158,8 @@ tr.me-row td{font-weight:800}
 .strip-list{list-style:none;margin:0;padding:0}
 .strip-list li{padding:8px 2px;border-bottom:1px solid var(--hair);display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:700;font-size:14px}
 .strip-list li:last-child{border-bottom:none}
+@media(min-width:900px){.strip-list{columns:3;column-gap:34px}.strip-list li{break-inside:avoid}}
+@media(min-width:640px) and (max-width:899px){.strip-list{columns:2;column-gap:28px}.strip-list li{break-inside:avoid}}
 .shot-thumb{width:40px;height:40px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid #2c3d5f;vertical-align:middle;flex:none}
 .shot-thumb.lg{width:52px;height:52px}
 .sthumb{width:46px;height:46px;object-fit:cover;border-radius:6px;cursor:pointer;float:right;margin:2px 0 4px 10px;border:1px solid #4a3a28;background:#14100d}
@@ -480,3 +487,59 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 .osrs-title{color:#ffd21f;text-shadow:2px 2px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 3px 0 rgba(0,0,0,.55)}
 .tgt-title .tgt-hp{width:150px}
 .tgt-fig-title{width:auto;height:auto}
+
+/* GE spam background layer: yellow chat phrases + item sprites drifting
+   over the meme collage, under all content. */
+.bgspam{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:.5}
+.spam-lane{position:absolute;left:0;width:100%}
+.spam-track{display:flex;align-items:center;gap:3.2rem;width:max-content;padding-right:3.2rem;animation:spamdrift linear infinite;will-change:transform}
+.spam-track.rev{animation-direction:reverse}
+@keyframes spamdrift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.spam-phrase{display:inline-block;font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:15px;color:#ffff00;text-shadow:1px 1px 0 #000;white-space:nowrap}
+.spam-item{width:auto;opacity:.85;filter:drop-shadow(1px 2px 1px rgba(0,0,0,.6));animation:spambob 3.6s ease-in-out infinite}
+@keyframes spambob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+.fx-wave .wv{display:inline-block;animation:spamwave 1.1s ease-in-out infinite}
+@keyframes spamwave{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.fx-flash1{animation:spamflash1 1s steps(1,end) infinite}
+@keyframes spamflash1{0%,49%{color:#ffff00}50%,100%{color:#ff2a2a}}
+.fx-flash2{animation:spamflash2 1s steps(1,end) infinite}
+@keyframes spamflash2{0%,49%{color:#ffff00}50%,100%{color:#2ab8ff}}
+.fx-flash3{animation:spamflash3 1s steps(1,end) infinite}
+@keyframes spamflash3{0%,49%{color:#ffff00}50%,100%{color:#37e05a}}
+.fx-glow1{animation:spamglow1 2.6s ease-in-out infinite}
+@keyframes spamglow1{0%,100%{color:#ffff00;text-shadow:1px 1px 0 #000,0 0 7px rgba(255,60,0,.85)}33%{color:#ffb02e;text-shadow:1px 1px 0 #000,0 0 7px rgba(255,150,0,.85)}66%{color:#ff5a2e;text-shadow:1px 1px 0 #000,0 0 7px rgba(255,210,0,.85)}}
+.fx-glow2{animation:spamglow2 2.6s ease-in-out infinite}
+@keyframes spamglow2{0%,100%{color:#ffff00;text-shadow:1px 1px 0 #000,0 0 7px rgba(60,80,255,.85)}33%{color:#7ee6ff;text-shadow:1px 1px 0 #000,0 0 7px rgba(160,60,255,.85)}66%{color:#c09aff;text-shadow:1px 1px 0 #000,0 0 7px rgba(0,200,255,.85)}}
+.fx-shake{animation:spamshake .45s linear infinite}
+@keyframes spamshake{0%,100%{transform:translate(0,0)}25%{transform:translate(.7px,-.7px)}75%{transform:translate(-.7px,.7px)}}
+
+/* My Tracker screenshot log as a thumbnail grid */
+.loggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.logcard{border:1px solid var(--hair);border-radius:10px;overflow:hidden;background:rgba(255,255,255,.02)}
+.logthumb{width:100%;height:112px;object-fit:cover;display:block;cursor:zoom-in}
+.logcard-txt{padding:8px 10px;font-size:13.5px}
+
+/* Gazette as a newspaper page */
+.gazette{font-family:Georgia,'Times New Roman',serif}
+.gaz-mast{border-top:4px double var(--line);border-bottom:4px double var(--line);padding:12px 0 10px;text-align:center;margin-bottom:14px}
+.gaz-name{font-size:38px;font-weight:900;letter-spacing:.5px;line-height:1.05}
+.gaz-sub{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11.5px;text-transform:uppercase;letter-spacing:1.4px;color:var(--mut);margin-top:7px}
+.gaz-lead{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;border-bottom:1px solid var(--hair);padding-bottom:14px;margin-bottom:14px}
+.gazette .gaz-headline{font-size:24px;line-height:1.2;margin:6px 0 8px}
+.gaz-story{font-size:15px;line-height:1.55}
+.gazette .gaz-photo{margin:0}
+.gaz-cols{display:grid;grid-template-columns:repeat(3,1fr)}
+.gaz-col{padding:0 16px}
+.gaz-col:first-child{padding-left:0}
+.gaz-col:last-child{padding-right:0}
+.gaz-col + .gaz-col{border-left:1px solid var(--hair)}
+.gaz-h{font-size:15px;font-weight:900;margin:0 0 6px}
+.gaz-line{font-size:13.5px;line-height:1.5;padding:3px 0}
+.gaz-race-row{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0}
+@media(max-width:760px){
+  .gaz-name{font-size:29px}
+  .gaz-lead{grid-template-columns:1fr}
+  .gaz-cols{grid-template-columns:1fr}
+  .gaz-col{padding:0}
+  .gaz-col + .gaz-col{border-left:none;border-top:1px solid var(--hair);margin-top:12px;padding-top:12px}
+}

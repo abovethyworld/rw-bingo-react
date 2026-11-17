@@ -147,17 +147,14 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
     const map = mapRef.current, layer = peopleRef.current, stacks = stackRef.current;
     if (!map || !layer) return;
     if (stacks) stacks.clearLayers();
-    const bubblePeople = d.PEOPLE.map((p, i) => ({ p, i })).filter(({ p }) => p.b);
-    const showBubble = new Set();
-    if (bubblePeople.length) for (let k = 0; k < Math.min(5, bubblePeople.length); k++) showBubble.add(bubblePeople[(bubbleStart + k) % bubblePeople.length].i);
     const byTile = {};
     const placed = d.PEOPLE.map((p, i) => {
       let tile = personTile(p);
       if (cutoff == null && p.rt && p.rt.length >= 2) {
-        // Stretched day: one new stop every 8 beats (32s), phases spread
+        // Stretched day: one new stop every 12 beats (48s), phases spread
         // by person, 2 rest beats at the current tile before looping. A
         // full route plays out over several minutes, not seconds.
-        const step = Math.floor((tick + i * 3) / 8);
+        const step = Math.floor((tick + i * 3) / 12);
         const idx = step % (p.rt.length + 2);
         if (idx < p.rt.length) tile = p.rt[idx];
       }
@@ -165,6 +162,13 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const k = byTile[key] || 0; byTile[key] = k + 1;
       return { p, i, tile, k };
     });
+    // A speech bubble talks about the drop that put the person on their
+    // home tile, so it only shows while they are actually standing there
+    // — never mid-tour somewhere else.
+    const curTile = {}; placed.forEach((x) => { curTile[x.i] = x.tile; });
+    const bubblePeople = d.PEOPLE.map((p, i) => ({ p, i })).filter(({ p, i }) => p.b && curTile[i] === personTile(p));
+    const showBubble = new Set();
+    if (bubblePeople.length) for (let k = 0; k < Math.min(5, bubblePeople.length); k++) showBubble.add(bubblePeople[(bubbleStart + k) % bubblePeople.length].i);
     const stacked = zoom < 0;
     const counts = {}; placed.forEach((x) => { counts[x.tile] = (counts[x.tile] || 0) + 1; });
     // Persistent markers: a person's marker is created once and then
@@ -213,9 +217,18 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
             el.classList.remove('tp-in'); void el.offsetWidth; el.classList.add('tp-in');
             setTimeout(() => el.classList.remove('tp-in'), 800);
           } else {
+            // Glide speed is distance-based (~42 px/s): a hop across the
+            // map takes its time instead of the old flat 3.4s for any
+            // distance, which read as teleport-fast.
+            const dur = Math.min(22000, Math.max(3400, dist * 24));
+            if (el) {
+              el.style.transitionDuration = dur + 'ms';
+              if (rec.durT) clearTimeout(rec.durT);
+              rec.durT = setTimeout(() => { el.style.transitionDuration = ''; }, dur + 200);
+            }
             rec.mk.setLatLng(ll);
-            if (isSea) { rec.boatUntil = Date.now() + 3400; rec.mk.setIcon(boatIcon); }
-            else if (el) { el.classList.add('walking'); setTimeout(() => el.classList.remove('walking'), 3500); }
+            if (isSea) { rec.boatUntil = Date.now() + dur; rec.mk.setIcon(boatIcon); }
+            else if (el) { el.classList.add('walking'); setTimeout(() => el.classList.remove('walking'), dur); }
           }
           movers.push(ll);
           rec.tile = tile;
@@ -393,13 +406,13 @@ export function shotAdjustedProg(d) {
   return prog;
 }
 export function ProofView({ d, doneSets, onPlayer }) {
-  const [team, setTeam] = useState('all');
+  const [team, setTeam] = useState('0');
   const [status, setStatus] = useState('all');
   const [missingOnly, setMissingOnly] = useState(false);
   const [q, setQ] = useState('');
   const [showIdx, setShowIdx] = useState(-1);
   const adj = useMemo(() => shotAdjustedProg(d), [d]);
-  const teamsToShow = team === 'all' ? [0, 1, 2] : [+team];
+  const teamsToShow = [+team];
   const showPhotos = useMemo(() => d.shots.filter((s) => s.img).slice().sort((a, b) => b.t - a.t), [d]);
   useEffect(() => {
     if (showIdx < 0) return;
@@ -409,7 +422,6 @@ export function ProofView({ d, doneSets, onPlayer }) {
   return (
     <div className="view-enter proof-view">
       <div className="tabs-row wrap">
-        <button className={'tabbtn' + (team === 'all' ? ' on' : '')} onClick={() => setTeam('all')}>All teams</button>
         {TEAMS.map((tm, ti) => <button key={ti} className={'tabbtn' + (team === String(ti) ? ' on' : '')} style={{ '--tc': tm.color }} onClick={() => setTeam(String(ti))}>{tm.name}</button>)}
         <span className="sep" />
         {[['all', 'All tiles'], ['done', '✅ Done'], ['open', '⬜ Not done']].map(([k, label]) => <button key={k} className={'tabbtn' + (status === k ? ' on' : '')} onClick={() => setStatus(k)}>{label}</button>)}
@@ -503,14 +515,18 @@ export function MineView({ d }) {
       </section>
       <section className="tcard">
         <h2>📸 Screenshot log</h2>
-        {groups.map((g, i) => (
-          <div key={i} className="logrow">
-            {g.s.img && <ShotImg s={g.s} cls="sthumb" />}
-            <b>{g.s.p}</b> <span style={{ color: TEAMS[g.s.team] ? TEAMS[g.s.team].color : undefined }}>{TEAMS[g.s.team] ? TEAMS[g.s.team].name : ''}</span> — {g.s.item}{g.n > 1 ? ' ×' + g.n : ''}
-            <span className={'tag ' + (g.s.inSheets ? 'yes' : 'no')}>{g.s.inSheets ? 'in the sheets' : 'not in sheets yet'}</span>
-            <div className="mut small">{TILES[g.s.tile].t} · {fmtDay(g.s.t)}, {fmtTime(g.s.t)}{g.s.tag ? ' · ' + g.s.tag : ''}</div>
-          </div>
-        ))}
+        <div className="loggrid">
+          {groups.map((g, i) => (
+            <div key={i} className="logcard">
+              {g.s.img && <ShotImg s={g.s} cls="logthumb" />}
+              <div className="logcard-txt">
+                <b>{g.s.p}</b> <span style={{ color: TEAMS[g.s.team] ? TEAMS[g.s.team].color : undefined }}>{TEAMS[g.s.team] ? TEAMS[g.s.team].name : ''}</span> — {g.s.item}{g.n > 1 ? ' ×' + g.n : ''}
+                <span className={'tag ' + (g.s.inSheets ? 'yes' : 'no')}>{g.s.inSheets ? 'in the sheets' : 'not in sheets yet'}</span>
+                <div className="mut small">{TILES[g.s.tile].t} · {fmtDay(g.s.t)}, {fmtTime(g.s.t)}{g.s.tag ? ' · ' + g.s.tag : ''}</div>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
       <section className="tcard">
         <h2>❓ Missing info</h2>
