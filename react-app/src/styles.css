@@ -495,7 +495,7 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 
 /* GE spam background layer: yellow chat phrases + item sprites drifting
    over the meme collage, under all content. */
-.bgspam{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:.5}
+.bgspam{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100vw;z-index:-1;pointer-events:none;overflow:hidden;opacity:.5}
 .floater{position:absolute;animation:wander var(--dur,40s) ease-in-out var(--del,0s) infinite alternate;will-change:transform}
 @keyframes wander{0%{transform:translate(0,0) rotate(var(--r0,0deg))}33%{transform:translate(var(--x1),var(--y1)) rotate(var(--r1,3deg))}66%{transform:translate(var(--x2),var(--y2)) rotate(var(--r2,-3deg))}100%{transform:translate(var(--x3),var(--y3)) rotate(var(--r0,0deg))}}
 @media (prefers-reduced-motion: reduce){.floater{animation:none !important}}
