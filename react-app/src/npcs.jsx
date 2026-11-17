@@ -171,7 +171,7 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
 export function TitleTarget() {
   return (
     <AttackTarget id="title" name="bingo title" className="tgt-title" figClassName="tgt-fig-title" showKo={false}>
-      <h1 className="osrs-title">Raven's Watch · Fall Bingo 2026</h1>
+      <h1 className="logo-title"><span className="sr-only">Raven's Watch · Fall Bingo 2026</span><img className="hero-banner" src={import.meta.env.BASE_URL + 'rw-osrs-banner.webp'} alt="RW Fall Bingo 2026" /></h1>
     </AttackTarget>
   );
 }

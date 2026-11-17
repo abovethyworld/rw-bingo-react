@@ -1,8 +1,10 @@
 // The GE spam layer: classic yellow chat phrases and item sprites
-// scattered across the background, each wandering its own chaotic
-// path (no lanes). Old chat effects (wave, flash, glow, shake) ride
-// along. Sits over the meme collage, under all content. Pure
-// decoration: pointer-events none, still under reduced motion.
+// behind the page. Most wander the whole screen on their own slow
+// paths (placed on a jittered grid so they never clump); a few still
+// scroll in lines like the old trade chat. Old chat effects (wave,
+// flash, glow, shake) ride along. Sits over the meme collage, under
+// all content. Pure decoration: pointer-events none, still under
+// reduced motion.
 import React from 'react';
 
 const BASE = import.meta.env.BASE_URL + 'items/';
@@ -56,23 +58,34 @@ const PHRASES = [
   ['need a phoenix gang partner', 'plain'],
 ];
 
-// Deterministic scatter so every load lays out the same chaos.
+// Deterministic PRNG so every load lays out the same chaos.
 function rng(seed) {
-  let a = seed * 2654435761 % 4294967296;
+  let a = (seed * 2654435761) % 4294967296;
   return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; };
 }
-function wanderStyle(seed) {
-  const r = rng(seed + 11);
-  const px = () => Math.round((r() * 2 - 1) * 240) + 'px';
-  const py = () => Math.round((r() * 2 - 1) * 130) + 'px';
-  const rot = () => (Math.round((r() * 2 - 1) * 7)) + 'deg';
+
+// Every 5th phrase rides a scrolling lane instead of wandering.
+const LANE_IDX = new Set(PHRASES.map((_, i) => i).filter((i) => i % 5 === 0));
+const floatPhrases = PHRASES.map((p, i) => ({ p, i })).filter(({ i }) => !LANE_IDX.has(i));
+const lanePhrases = [0, 1, 2].map((lane) => PHRASES.filter((_, i) => LANE_IDX.has(i) && i % 3 === lane));
+
+// Jittered grid: one floater per cell, so coverage is even by
+// construction; the wander waypoints (in vw/vh) roam from there.
+const COLS = 9;
+function wanderStyle(n, total) {
+  const r = rng(n * 7 + 3);
+  const rows = Math.ceil(total / COLS);
+  const col = n % COLS, row = Math.floor(n / COLS) % rows;
+  const vx = () => (4 + r() * 13).toFixed(1) * (r() > 0.5 ? 1 : -1) + 'vw';
+  const vy = () => (3 + r() * 8).toFixed(1) * (r() > 0.5 ? 1 : -1) + 'vh';
+  const rot = () => Math.round((r() * 2 - 1) * 7) + 'deg';
   return {
-    left: (2 + r() * 90) + '%',
-    top: (2 + r() * 92) + '%',
-    '--x1': px(), '--y1': py(), '--x2': px(), '--y2': py(), '--x3': px(), '--y3': py(),
+    left: (col * (100 / COLS) + r() * 6).toFixed(1) + '%',
+    top: (row * (100 / rows) + r() * 5).toFixed(1) + '%',
+    '--x1': vx(), '--y1': vy(), '--x2': vx(), '--y2': vy(), '--x3': vx(), '--y3': vy(),
     '--r0': rot(), '--r1': rot(), '--r2': rot(),
-    '--dur': (26 + r() * 38) + 's',
-    '--del': (-r() * 40) + 's',
+    '--dur': (30 + r() * 40) + 's',
+    '--del': (-r() * 45) + 's',
   };
 }
 
@@ -90,15 +103,24 @@ function Phrase({ text, fx, seed }) {
 }
 
 export default function BgSpam() {
+  const total = floatPhrases.length + ITEMS.length;
   return (
     <div className="bgspam" aria-hidden="true">
-      {PHRASES.map(([text, fx], i) => (
-        <div key={'p' + i} className="floater" style={wanderStyle(i)}>
-          <Phrase text={text} fx={fx} seed={i} />
+      {lanePhrases.map((cells, lane) => (
+        <div key={'lane' + lane} className="spam-lane" style={{ top: (10 + lane * 36) + '%' }}>
+          <div className={'spam-track' + (lane % 2 ? ' rev' : '')} style={{ animationDuration: (120 + lane * 35) + 's' }}>
+            {cells.map(([text, fx], i) => <Phrase key={i} text={text} fx={fx} seed={lane * 9 + i} />)}
+            {cells.map(([text, fx], i) => <Phrase key={'d' + i} text={text} fx={fx} seed={lane * 9 + i} />)}
+          </div>
+        </div>
+      ))}
+      {floatPhrases.map(({ p, i }, n) => (
+        <div key={'p' + i} className="floater" style={wanderStyle(n, total)}>
+          <Phrase text={p[0]} fx={p[1]} seed={i} />
         </div>
       ))}
       {ITEMS.map(([file, h], i) => (
-        <div key={'i' + i} className="floater" style={wanderStyle(100 + i)}>
+        <div key={'i' + i} className="floater" style={wanderStyle(floatPhrases.length + i, total)}>
           <img className="spam-item" src={BASE + file} alt="" style={{ height: h + 'px' }} />
         </div>
       ))}

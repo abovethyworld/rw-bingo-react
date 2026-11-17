@@ -7,6 +7,7 @@
 // Damage follows the weapon table: an accuracy roll, then a uniform
 // 1..max hit; a failed roll is a 0 (miss).
 import { unlock } from './funlog.js';
+import { gainCombatXp } from './stats.js';
 import dmgSplatUrl from './assets/hitsplat-damage.png';
 import zeroSplatUrl from './assets/hitsplat-zero.png';
 
@@ -142,21 +143,17 @@ function clawsRolls(w) {
   return [0, 0, 0, 0];
 }
 
-// --- Special attack bar -----------------------------------------------------
-// Every attack charges the bar a little. At full, the visitor can arm
-// it; the next attack is then a guaranteed special for that weapon.
-let specCharge = 0, specArmed = false, specUsedFlag = false;
-export function specInfo() { return { charge: specCharge, armed: specArmed }; }
-function specChanged() { window.dispatchEvent(new CustomEvent('rw-spec', { detail: specInfo() })); }
-export function armSpec() {
-  if (specCharge >= 100 && !specArmed) { specArmed = true; specCharge = 0; specChanged(); }
-}
+// --- Specials ----------------------------------------------------------------
+// No bar to charge (Gavin cut it): a special just happens sometimes,
+// like a lucky spec out of nowhere — the max-hit pattern fires and
+// the target's onBatch hears wasSpec.
+let specUsedFlag = false;
 function consumeSpecUsed() { const u = specUsedFlag; specUsedFlag = false; return u; }
 
 export function attackRolls() {
   const w = current || WEAPONS[0];
-  if (specArmed) {
-    specArmed = false; specUsedFlag = true; specChanged();
+  if (Math.random() < 0.12) {
+    specUsedFlag = true;
     switch (w.hits) {
       case 'double': return { weapon: w, hits: [w.max, w.max] };
       case 'ags': return { weapon: w, hits: [73] };
@@ -164,8 +161,6 @@ export function attackRolls() {
       default: return { weapon: w, hits: [w.max] };
     }
   }
-  specCharge = Math.min(100, specCharge + 9);
-  specChanged();
   switch (w.hits) {
     case 'double': return { weapon: w, hits: [normalRoll(w), normalRoll(w)] };
     case 'ags': return { weapon: w, hits: [agsRoll(w)] };
@@ -359,6 +354,7 @@ function performAttack(boardEl, targetEl, hooks) {
   const fullFx = !rm && !coarsePointer();
   const { weapon, hits } = attackRolls();
   const wasSpec = consumeSpecUsed();
+  gainCombatXp(hits.reduce((a, b) => a + b, 0));
   weaponSounds(weapon);
   if (!rm) {
     targetEl.classList.add('hurt');
