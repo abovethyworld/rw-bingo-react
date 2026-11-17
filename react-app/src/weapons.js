@@ -38,6 +38,18 @@ function rollWeapon() {
 function applyWeapon(w) {
   current = w;
   document.documentElement.style.setProperty('--weapon-cursor', `url("${BASE}${w.file}") ${w.hotspot[0]} ${w.hotspot[1]}, auto`);
+  window.dispatchEvent(new CustomEvent('rw-weapon', { detail: w.id }));
+}
+
+// The CSS weapon cursor only applies where the browser reports a fine
+// pointer, hover, and no reduced motion. Everywhere else with a real
+// mouse, a follower icon carries the weapon instead (see App).
+export function weaponCursorCssActive() {
+  return typeof window !== 'undefined' && window.matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion: no-preference)').matches;
+}
+export function ensureWeapon() {
+  if (!current) applyWeapon(rollWeapon());
+  return current;
 }
 
 export function currentWeapon() { return current; }

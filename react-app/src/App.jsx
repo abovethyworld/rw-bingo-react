@@ -10,7 +10,31 @@ import { ProgressView, MapView, ProofView, MineView } from './views2.jsx';
 import { FeedView, CompareView, PlayerView, RaceView, GazetteView } from './extras.jsx';
 import { useMe, setMe } from './me.js';
 import { FEATS, gotFeats, unlock } from './funlog.js';
-import { specInfo, armSpec } from './weapons.js';
+import { specInfo, armSpec, weaponCursorCssActive, ensureWeapon, currentWeapon, WEAPONS } from './weapons.js';
+
+function WeaponFollower() {
+  const [w, setW] = useState(null);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (weaponCursorCssActive()) return; // the real cursor is the weapon
+    setW(ensureWeapon());
+    const onW = (e) => setW(WEAPONS.find((x) => x.id === e.detail) || currentWeapon());
+    window.addEventListener('rw-weapon', onW);
+    let shown = false;
+    const move = (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const el = ref.current; if (!el) return;
+      if (!shown) { el.style.opacity = '1'; shown = true; }
+      el.style.transform = `translate(${e.clientX + 2}px, ${e.clientY + 4}px)`;
+    };
+    const leave = () => { const el = ref.current; if (el) el.style.opacity = '0'; shown = false; };
+    window.addEventListener('pointermove', move);
+    document.documentElement.addEventListener('pointerleave', leave);
+    return () => { window.removeEventListener('rw-weapon', onW); window.removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); };
+  }, []);
+  if (!w) return null;
+  return <img ref={ref} className="weapon-follower" src={import.meta.env.BASE_URL + w.file} alt="" aria-hidden="true" />;
+}
 
 function SpecBar() {
   const [info, setInfo] = useState(specInfo);
@@ -338,6 +362,7 @@ export default function App() {
       {funLog && <FunLogModal onClose={() => setFunLog(false)} />}
       <Toasts />
       <PetFollower />
+      <WeaponFollower />
       <RandomEvent />
       <Lightbox />
     </div>
