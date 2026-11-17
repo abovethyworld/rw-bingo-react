@@ -20,6 +20,7 @@ export const WEAPONS = [
   { id: 'gmaul', name: 'Granite maul',      file: 'cursor-granite-maul.png',    weight: 10, max: 41, acc: 0.78, hotspot: [6, 6],   hits: 'double' },
   { id: 'claws', name: 'Dragon claws',      file: 'cursor-dragon-claws.png',    weight: 10, max: 36, acc: 0.78, hotspot: [18, 2],  hits: 'claws' },
   { id: 'staff', name: 'Ancient staff',     file: 'cursor-ancient-staff.png',   weight: 8,  max: 30, acc: 0.85, hotspot: [4, 4],   hits: 'single' },
+  { id: 'voidwaker', name: 'Voidwaker',     file: 'cursor-voidwaker.png',       weight: 8,  max: 50, acc: 0.9,  hotspot: [4, 4],   hits: 'single' },
 ];
 
 const TOTAL_WEIGHT = WEAPONS.reduce((s, w) => s + w.weight, 0);
@@ -72,6 +73,7 @@ export function initWeaponCursor() {
 // Missing files can never error: playback failures are swallowed.
 const SFX = {
   whip:  { files: ['sfx-whip.wav'],  vol: 0.25 },
+  staff: { files: ['sfx-barrage.wav'], vol: 0.35 },
   dds:   { files: ['sfx-dds.wav'],   vol: 0.375 },
   ags:   { files: ['sfx-ags.wav'],   vol: 0.4 },
   gmaul: { files: ['sfx-gmaul.wav'], vol: 0.375 },
@@ -359,6 +361,15 @@ function performAttack(boardEl, targetEl, hooks) {
   if (!rm) {
     targetEl.classList.add('hurt');
     setTimeout(() => targetEl.classList.remove('hurt'), 95);
+  }
+  if (wasSpec && weapon.id === 'voidwaker' && !rm) {
+    // Disrupt: the Voidwaker spec lands as a lightning strike on the
+    // target, with its thunder crack. The bolt animation removes
+    // itself; the timeout only clears the class.
+    targetEl.classList.remove('zapped'); void targetEl.offsetWidth;
+    targetEl.classList.add('zapped');
+    setTimeout(() => targetEl.classList.remove('zapped'), 560);
+    playSfx('sfx-voidwaker.wav', 0.4);
   }
   if (weapon.id === 'staff' && !rm) {
     // Ice barrage: the only thing that freezes a target, and only ever
