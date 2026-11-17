@@ -29,10 +29,13 @@ const PHRASES = [
   ['buying tbow, no lowballers', 'plain'], ['nice max cape', 'glow2'],
   ['gz!!', 'flash3'], ['99 party at my place', 'wave'],
   ['one more slayer task then bed', 'plain'], ['1 more level then bed', 'plain'],
-  ['pk team forming at the ditch', 'flash1'], ['lf raids team, need +1', 'plain'],
-  ['buying all unids', 'plain'], ['report the botter', 'shake'],
-  ['w2 GE is popping off', 'glow1'], ['show inventory', 'flash2'],
+  ['pk team forming at the ditch', 'flash1'], ['pot tob', 'plain'],
   ['do a flip', 'wave'], ['selling gf, slightly used', 'plain'],
+  ['pleae', 'shake'],
+  // From the clan-chat spam screenshot Gavin sent (names blacked out there too).
+  ['Turn your DDS into a D Long', 'flash2'], ['Onlyfans | ████', 'glow1'],
+  ['Find out why Mod ████ Risked it ALL', 'shake'],
+  ['Thank You For Your Attention To This Matter!', 'wave'],
 ];
 
 // Deterministic scatter so every load lays out the same chaos.
