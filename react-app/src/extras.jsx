@@ -185,27 +185,55 @@ export function GazetteView({ d, onTile }) {
   let chased = null;
   Object.keys(d.TILESTATS || {}).forEach((k) => { const tot = (d.TILESTATS[k].tot || []).reduce((a, b) => a + b, 0); if (!chased || tot > chased.tot) chased = { tile: +k, tot, u: d.TILESTATS[k].u }; });
   const marksToday = (d.timeline || []).filter((e) => e.t >= dayStart);
+  const race = TEAMS.map((tm, ti) => ({ tm, ti, pts: pointsFor(new Set((d.SHEET && d.SHEET.marks[ti]) || [])), tiles: ((d.SHEET && d.SHEET.marks[ti]) || []).length })).sort((a, b) => b.pts - a.pts);
+  const wire = (d.shots || []).slice().sort((a, b) => b.t - a.t).slice(0, 6);
+  const leadTeam = headline && headline.team != null && TEAMS[headline.team] ? TEAMS[headline.team] : null;
+  const leadPlace = headline && headline.team != null ? race.findIndex((r) => r.ti === headline.team) : -1;
+  const placeWord = ['first', 'second', 'third'][leadPlace] || '';
   return (
     <div className="view-enter">
       <section className="tcard gazette">
-        <div className="gaz-head">📰 The Daily Gazette</div>
-        <div className="mut small">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} — Raven's Watch Fall Bingo</div>
-        {headline ? (
-          <h3 className="gaz-headline">{headline.p} lands {headline.item}{headline.tile != null && TILES[headline.tile] ? <> on <button className="linklike" onClick={() => onTile(headline.tile)}>{TILES[headline.tile].t}</button></> : ''}</h3>
-        ) : <h3 className="gaz-headline">A quiet day on the board</h3>}
-        <div className="gaz-grid">
-          <div><div className="gaz-k">Tiles finished today</div><div className="gaz-v">{marksToday.length ? marksToday.map((e, i) => <span key={i}><span style={{ color: TEAMS[e.team].color }}>{TEAMS[e.team].name}</span> — {TILES[e.tile].t}{i < marksToday.length - 1 ? ' · ' : ''}</span>) : 'None yet'}</div></div>
-          {topXp && <div><div className="gaz-k">Biggest XP day</div><div className="gaz-v"><span style={{ color: TEAMS[topXp.tm].color }}>{topXp.n}</span> — {compact(topXp.v)} XP</div></div>}
-          {longest && longest.rt && <div><div className="gaz-k">Longest journey</div><div className="gaz-v"><span style={{ color: TEAMS[longest.tm].color }}>{longest.n}</span> — {longest.rt.length} stops across Gielinor</div></div>}
-          {chased && <div><div className="gaz-k">Most worked tile</div><div className="gaz-v"><button className="linklike" onClick={() => onTile(chased.tile)}>{TILES[chased.tile].t}</button> — {fmt(chased.tot)} {chased.u} between the teams</div></div>}
+        <div className="gaz-mast">
+          <div className="gaz-name">The Daily Gazette</div>
+          <div className="gaz-sub"><span>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span><span>Raven's Watch Fall Bingo</span><span>All the drops fit to print</span></div>
         </div>
-        {photo && (
-          <figure className="gaz-photo">
-            <img src={asset(photo.img)} alt={photo.item} loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(photo.img) }))} />
-            <figcaption>{photo.p} — {photo.item} · {fmtTime(photo.t, true)}</figcaption>
-          </figure>
-        )}
-        <p className="mut small">Fresh edition every morning, written by the data itself.</p>
+        <div className="gaz-lead">
+          <div>
+            <div className="gaz-k">{headline ? 'Latest drop' : 'Front page'}</div>
+            {headline ? (
+              <h3 className="gaz-headline">{headline.p} lands {headline.item}{headline.tile != null && TILES[headline.tile] ? <> on <button className="linklike" onClick={() => onTile(headline.tile)}>{TILES[headline.tile].t}</button></> : ''}</h3>
+            ) : <h3 className="gaz-headline">A quiet day on the board</h3>}
+            {headline && leadTeam && (
+              <p className="gaz-story">{headline.p} came through for <span style={{ color: leadTeam.color }}>{leadTeam.name}</span> at {fmtTime(headline.t, true)}, landing the {headline.item}{headline.tile != null && TILES[headline.tile] ? <> toward <b>{TILES[headline.tile].t}</b></> : ''}.{leadPlace >= 0 && <> The scoreboard has {leadTeam.name} sitting {placeWord} on {race[leadPlace].pts} points with {race[leadPlace].tiles} tiles banked.</>}</p>
+            )}
+            {!headline && <p className="gaz-story">No drops on the wire yet today. The board is quiet, the teams are out there somewhere, and the Gazette waits.</p>}
+          </div>
+          {photo && (
+            <figure className="gaz-photo">
+              <img src={asset(photo.img)} alt={photo.item} loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(photo.img) }))} />
+              <figcaption>{photo.p} — {photo.item} · {fmtTime(photo.t, true)}</figcaption>
+            </figure>
+          )}
+        </div>
+        <div className="gaz-cols">
+          <div className="gaz-col">
+            <h4 className="gaz-h">Tiles finished today</h4>
+            {marksToday.length ? marksToday.map((e, i) => <div key={i} className="gaz-line"><span style={{ color: TEAMS[e.team].color }}>{TEAMS[e.team].name}</span> — {TILES[e.tile].t}</div>) : <div className="gaz-line">None yet today.</div>}
+            {topXp && <><h4 className="gaz-h" style={{ marginTop: 12 }}>Biggest XP day</h4><div className="gaz-line"><span style={{ color: TEAMS[topXp.tm].color }}>{topXp.n}</span> — {compact(topXp.v)} XP</div></>}
+          </div>
+          <div className="gaz-col">
+            <h4 className="gaz-h">Around the board</h4>
+            {longest && longest.rt && <div className="gaz-line"><b>Longest journey:</b> <span style={{ color: TEAMS[longest.tm].color }}>{longest.n}</span> — {longest.rt.length} stops across Gielinor</div>}
+            {chased && <div className="gaz-line"><b>Most worked tile:</b> <button className="linklike" onClick={() => onTile(chased.tile)}>{TILES[chased.tile].t}</button> — {fmt(chased.tot)} {chased.u} between the teams</div>}
+            <h4 className="gaz-h" style={{ marginTop: 12 }}>The race</h4>
+            {race.map((r, i) => <div key={r.ti} className="gaz-race-row"><span>{i + 1}. <span style={{ color: r.tm.color }}>{r.tm.name}</span></span><b>{r.pts} pts · {r.tiles} tiles</b></div>)}
+          </div>
+          <div className="gaz-col">
+            <h4 className="gaz-h">On the wire</h4>
+            {wire.length ? wire.map((s, i) => <div key={i} className="gaz-line"><span className="mut">{fmtTime(s.t)}</span> <b>{s.p}</b> — {s.item}</div>) : <div className="gaz-line">Nothing on the wire yet.</div>}
+          </div>
+        </div>
+        <p className="mut small" style={{ marginTop: 14 }}>Fresh edition every morning, written by the data itself.</p>
       </section>
     </div>
   );

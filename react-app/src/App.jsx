@@ -10,6 +10,7 @@ import { ProgressView, MapView, ProofView, MineView } from './views2.jsx';
 import { FeedView, CompareView, PlayerView, RaceView, GazetteView } from './extras.jsx';
 import { useMe, setMe } from './me.js';
 import { FEATS, gotFeats, unlock } from './funlog.js';
+import BgSpam from './bgspam.jsx';
 import { specInfo, armSpec, weaponCursorCssActive, ensureWeapon, currentWeapon, WEAPONS } from './weapons.js';
 
 function WeaponFollower() {
@@ -127,11 +128,14 @@ function FunLogModal({ onClose }) {
   );
 }
 
-const TABS = [
-  ['overview', 'Overview'], ['team', 'Team View'], ['ehb', 'EHB/EHP'], ['mvp', 'MVP'],
-  ['captain', "Captain's Table"], ['chase', 'Most Chased'], ['progress', 'Progress'], ['map', 'Map'],
-  ['proof', '📸 Proof'], ['mine', 'My Tracker'], ['feed', 'Live Feed'], ['h2h', 'Head-to-Head'],
-  ['player', 'Players'], ['race', '🏁 Race'], ['gazette', '📰 Gazette'],
+// Six top-level entries; the old 15 tabs live under three dropdowns.
+const NAV = [
+  { k: 'overview', label: 'Overview' },
+  { label: 'Boards', items: [['team', 'Team View'], ['captain', "Captain's Table"], ['chase', 'Most Chased']] },
+  { label: 'Players', items: [['ehb', 'EHB/EHP'], ['mvp', 'MVP'], ['player', 'Players'], ['h2h', 'Head-to-Head']] },
+  { label: 'Event', items: [['map', 'Map'], ['progress', 'Progress'], ['race', '🏁 Race'], ['feed', 'Live Feed'], ['gazette', '📰 Gazette']] },
+  { k: 'proof', label: '📸 Proof' },
+  { k: 'mine', label: 'My Tracker' },
 ];
 const SPEEDS = { slow: 1000, normal: 4000, fast: 16000 };
 
@@ -228,6 +232,15 @@ export default function App() {
   const { data: d, live, error } = useTrackerData();
   const { players: wom, failed: womFailed } = useWom();
   const [view, setView] = useState('overview');
+  const [openMenu, setOpenMenu] = useState(null);
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = (e) => { if (!e.target.closest('.nav-group')) setOpenMenu(null); };
+    const esc = (e) => { if (e.key === 'Escape') setOpenMenu(null); };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', esc); };
+  }, [openMenu]);
   const [tile, setTile] = useState(null);
   const [rules, setRules] = useState(false);
   const [sound, setSound] = useState(soundEnabled());
@@ -311,6 +324,7 @@ export default function App() {
   return (
     <div className="page">
       <div className="bg-collage" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}meme-collage.webp)` }} aria-hidden="true" />
+      <BgSpam />
       <header className="hero">
         <img className="hero-banner" src={import.meta.env.BASE_URL + 'rw-osrs-banner.webp'} alt="RW OSRS" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div className="hero-txt">
@@ -335,7 +349,18 @@ export default function App() {
       {error && !live && <div className="note-bar">{error}</div>}
       {cutoff != null && <div className="note-bar replay">🕘 Replaying {fmtTime(cutoff, true)} — every view is showing the board as it was then. Drops and counts are exact; XP/EHB/EHP are team-pace scaled.</div>}
       <nav className="tabs" aria-label="Tracker sections">
-        {TABS.map(([k, label]) => <button key={k} className={'tab' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{label}</button>)}
+        {NAV.map((entry) => entry.k
+          ? <button key={entry.k} className={'tab' + (view === entry.k ? ' on' : '')} onClick={() => { setView(entry.k); setOpenMenu(null); }}>{entry.label}</button>
+          : (
+            <span key={entry.label} className="nav-group">
+              <button className={'tab' + (entry.items.some(([k]) => k === view) ? ' on' : '')} aria-expanded={openMenu === entry.label} onClick={() => setOpenMenu(openMenu === entry.label ? null : entry.label)}>{entry.label} ▾</button>
+              {openMenu === entry.label && (
+                <span className="nav-menu">
+                  {entry.items.map(([k, label]) => <button key={k} className={'tab nav-item' + (view === k ? ' on' : '')} onClick={() => { setView(k); setOpenMenu(null); }}>{label}</button>)}
+                </span>
+              )}
+            </span>
+          ))}
       </nav>
       <TimelineBar tl={tl} setTl={setTl} />
       <main>
