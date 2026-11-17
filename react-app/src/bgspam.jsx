@@ -1,8 +1,8 @@
-// The GE spam layer: classic yellow chat phrases drifting behind the
-// page in lanes, with the old chat effects (wave, flash, glow, shake)
-// and item sprites floating between them. Sits over the meme collage,
-// under all content. Pure decoration: pointer-events none, and the
-// global reduced-motion rule stills it.
+// The GE spam layer: classic yellow chat phrases and item sprites
+// scattered across the background, each wandering its own chaotic
+// path (no lanes). Old chat effects (wave, flash, glow, shake) ride
+// along. Sits over the meme collage, under all content. Pure
+// decoration: pointer-events none, still under reduced motion.
 import React from 'react';
 
 const BASE = import.meta.env.BASE_URL + 'items/';
@@ -35,12 +35,32 @@ const PHRASES = [
   ['do a flip', 'wave'], ['selling gf, slightly used', 'plain'],
 ];
 
+// Deterministic scatter so every load lays out the same chaos.
+function rng(seed) {
+  let a = seed * 2654435761 % 4294967296;
+  return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; };
+}
+function wanderStyle(seed) {
+  const r = rng(seed + 11);
+  const px = () => Math.round((r() * 2 - 1) * 240) + 'px';
+  const py = () => Math.round((r() * 2 - 1) * 130) + 'px';
+  const rot = () => (Math.round((r() * 2 - 1) * 7)) + 'deg';
+  return {
+    left: (2 + r() * 90) + '%',
+    top: (2 + r() * 92) + '%',
+    '--x1': px(), '--y1': py(), '--x2': px(), '--y2': py(), '--x3': px(), '--y3': py(),
+    '--r0': rot(), '--r1': rot(), '--r2': rot(),
+    '--dur': (26 + r() * 38) + 's',
+    '--del': (-r() * 40) + 's',
+  };
+}
+
 function Phrase({ text, fx, seed }) {
   if (fx === 'wave') {
     return (
       <span className="spam-phrase fx-wave" aria-hidden="true">
         {text.split('').map((ch, i) => (
-          <span key={i} className="wv" style={{ animationDelay: ((seed * 7 + i) % 14) * 0.09 + 's' }}>{ch === ' ' ? ' ' : ch}</span>
+          <span key={i} className="wv" style={{ animationDelay: ((seed * 7 + i) % 14) * 0.09 + 's' }}>{ch === ' ' ? ' ' : ch}</span>
         ))}
       </span>
     );
@@ -48,25 +68,17 @@ function Phrase({ text, fx, seed }) {
   return <span className={'spam-phrase fx-' + fx} aria-hidden="true">{text}</span>;
 }
 
-// Six lanes; each lane mixes phrases and sprites, duplicated for the loop.
-const LANES = [0, 1, 2, 3, 4, 5].map((lane) => {
-  const cells = [];
-  const phrases = PHRASES.filter((_, i) => i % 6 === lane);
-  const items = ITEMS.filter((_, i) => i % 6 === lane);
-  const n = Math.max(phrases.length, items.length);
-  for (let i = 0; i < n; i++) {
-    if (phrases[i]) cells.push(<Phrase key={'p' + i} text={phrases[i][0]} fx={phrases[i][1]} seed={lane * 5 + i} />);
-    if (items[i]) cells.push(<img key={'i' + i} className="spam-item" src={BASE + items[i][0]} alt="" style={{ height: items[i][1] + 'px' }} />);
-  }
-  return cells;
-});
-
 export default function BgSpam() {
   return (
     <div className="bgspam" aria-hidden="true">
-      {LANES.map((cells, lane) => (
-        <div key={lane} className="spam-lane" style={{ top: (4 + lane * 16.5) + '%' }}>
-          <div className={'spam-track' + (lane % 2 ? ' rev' : '')} style={{ animationDuration: (150 + lane * 26) + 's' }}>{cells}{cells}</div>
+      {PHRASES.map(([text, fx], i) => (
+        <div key={'p' + i} className="floater" style={wanderStyle(i)}>
+          <Phrase text={text} fx={fx} seed={i} />
+        </div>
+      ))}
+      {ITEMS.map(([file, h], i) => (
+        <div key={'i' + i} className="floater" style={wanderStyle(100 + i)}>
+          <img className="spam-item" src={BASE + file} alt="" style={{ height: h + 'px' }} />
         </div>
       ))}
     </div>
