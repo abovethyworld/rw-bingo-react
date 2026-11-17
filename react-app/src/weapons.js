@@ -369,7 +369,8 @@ function performAttack(boardEl, targetEl, hooks) {
     targetEl.classList.remove('zapped'); void targetEl.offsetWidth;
     targetEl.classList.add('zapped');
     setTimeout(() => targetEl.classList.remove('zapped'), 560);
-    playSfx('sfx-voidwaker.wav', 0.4);
+    playSfx('sfx-voidwaker.wav', 0.45);
+    playSfx('sfx-thunder.wav', 0.4, 70);
   }
   if (weapon.id === 'staff' && !rm) {
     // Ice barrage: the only thing that freezes a target, and only ever
