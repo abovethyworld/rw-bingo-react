@@ -36,6 +36,24 @@ const PHRASES = [
   ['Turn your DDS into a D Long', 'flash2'], ['Onlyfans | ████', 'glow1'],
   ['Find out why Mod ████ Risked it ALL', 'shake'],
   ['Thank You For Your Attention To This Matter!', 'wave'],
+  // Iconic lines Gavin approved from the research list (Nov 16).
+  ['sell full blk g 400k', 'flash2'], ['fishing level?', 'plain'],
+  ['see you in f2p wildy', 'glow1'], ['omg zezima', 'flash3'],
+  ['free gem cutting', 'plain'], ['will dance for gp', 'wave'],
+  ['looking for gf, must have 99 cooking', 'glow2'],
+  ['selling rune scimmy 25k', 'plain'], ['buying whip 2.4m', 'plain'],
+  ['selling dds 40k', 'plain'], ['selling santa hat 25m', 'glow1'],
+  ['buying all coal 100ea', 'plain'], ['selling swordies 400ea', 'plain'],
+  ['buying all yew logs 300ea', 'plain'], ['selling nats 300ea', 'plain'],
+  ['selling cowhides 100ea', 'plain'], ['selling trimmed rune (g) 500k', 'flash1'],
+  ['selling pin 5m', 'plain'],
+  ['quitting sale, everything must go', 'plain'],
+  ['selling my main, quitting rs forever', 'shake'],
+  ['i got hacked, lost everything', 'shake'], ['free st00f pl0x', 'flash2'],
+  ['meet me at the ditch, bring your bank', 'glow1'],
+  ['drop party, fally party room', 'wave'],
+  ['bank sale, everything must go', 'plain'],
+  ['need a phoenix gang partner', 'plain'],
 ];
 
 // Deterministic scatter so every load lays out the same chaos.
