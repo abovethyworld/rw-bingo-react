@@ -67,7 +67,7 @@ h2{font-size:19px;margin:0 0 12px;font-weight:900} h4{margin:14px 0 6px}
 .tcard h3{margin:12px 0 6px;font-size:17px;font-weight:900}
 .boards-col{display:flex;flex-direction:column}
 .boards-col .tcard{padding:16px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
-@media(min-width:1150px){
+@media(min-width:980px){
   .boards-col{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
   .boards-col .tcard{padding:12px}
   .boards-col .cell-name{font-size:10.5px;line-height:1.15}

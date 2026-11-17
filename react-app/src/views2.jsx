@@ -98,6 +98,8 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
   const [zoom, setZoom] = useState(0);
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(null);
+  const [cheers, setCheers] = useState({});
+  const seenLvl = useRef(null);
 
   // person's tile: live spot, or (during replay) the tile of their latest
   // screenshot/claim at or before the cutoff — drops move tokens, like the HTML.
@@ -281,8 +283,6 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
   // level-up fireworks: new LEVELUPS entries (baked by the sync from
   // Wise Old Man XP crossings) get a gold bubble + pulse on the token,
   // plus a toast. First load seeds the seen set so history stays quiet.
-  const [cheers, setCheers] = useState({});
-  const seenLvl = useRef(null);
   useEffect(() => {
     const entries = d.LEVELUPS || [];
     if (seenLvl.current === null) {
