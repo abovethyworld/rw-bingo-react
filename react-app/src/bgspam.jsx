@@ -76,15 +76,15 @@ function wanderStyle(n, total) {
   const r = rng(n * 7 + 3);
   const rows = Math.ceil(total / COLS);
   const col = n % COLS, row = Math.floor(n / COLS) % rows;
-  const vx = () => (4 + r() * 13).toFixed(1) * (r() > 0.5 ? 1 : -1) + 'vw';
-  const vy = () => (3 + r() * 8).toFixed(1) * (r() > 0.5 ? 1 : -1) + 'vh';
+  const vx = () => (2 + r() * 6).toFixed(1) * (r() > 0.5 ? 1 : -1) + 'vw';
+  const vy = () => (1.5 + r() * 4).toFixed(1) * (r() > 0.5 ? 1 : -1) + 'vh';
   const rot = () => Math.round((r() * 2 - 1) * 7) + 'deg';
   return {
     left: (col * (100 / COLS) + r() * 6).toFixed(1) + '%',
     top: (row * (100 / rows) + r() * 5).toFixed(1) + '%',
     '--x1': vx(), '--y1': vy(), '--x2': vx(), '--y2': vy(), '--x3': vx(), '--y3': vy(),
     '--r0': rot(), '--r1': rot(), '--r2': rot(),
-    '--dur': (30 + r() * 40) + 's',
+    '--dur': (48 + r() * 48) + 's',
     '--del': (-r() * 45) + 's',
   };
 }
