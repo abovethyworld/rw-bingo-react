@@ -312,7 +312,7 @@ export default function App() {
     <div className="page">
       <div className="bg-collage" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}meme-collage.webp)` }} aria-hidden="true" />
       <header className="hero">
-        <img className="hero-banner" src={asset('assets/rw-banner.jpg')} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        <img className="hero-banner" src={import.meta.env.BASE_URL + 'rw-osrs-banner.webp'} alt="RW OSRS" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div className="hero-txt">
           <TitleTarget />
           <div className="hero-sub">Day {day} of 9 · Nov 14 – Nov 22 · {live ? 'Updated ' + fmtTime(d.UPDATED) : 'Showing snapshot'}</div>

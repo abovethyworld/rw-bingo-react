@@ -6,6 +6,7 @@
 // then a new weapon is picked by weighted random and becomes the cursor.
 // Damage follows the weapon table: an accuracy roll, then a uniform
 // 1..max hit; a failed roll is a 0 (miss).
+import { unlock } from './funlog.js';
 import dmgSplatUrl from './assets/hitsplat-damage.png';
 import zeroSplatUrl from './assets/hitsplat-zero.png';
 
@@ -17,6 +18,7 @@ export const WEAPONS = [
   { id: 'ags',   name: 'Armadyl godsword',  file: 'cursor-armadyl-godsword.png', weight: 10, max: 73, acc: 0.89, hotspot: [28, 2],  hits: 'ags' },
   { id: 'gmaul', name: 'Granite maul',      file: 'cursor-granite-maul.png',    weight: 10, max: 41, acc: 0.78, hotspot: [6, 6],   hits: 'double' },
   { id: 'claws', name: 'Dragon claws',      file: 'cursor-dragon-claws.png',    weight: 10, max: 36, acc: 0.78, hotspot: [18, 2],  hits: 'claws' },
+  { id: 'staff', name: 'Ancient staff',     file: 'cursor-ancient-staff.png',   weight: 8,  max: 30, acc: 0.85, hotspot: [4, 4],   hits: 'single' },
 ];
 
 const TOTAL_WEIGHT = WEAPONS.reduce((s, w) => s + w.weight, 0);
@@ -361,6 +363,15 @@ function performAttack(boardEl, targetEl, hooks) {
   if (!rm) {
     targetEl.classList.add('hurt');
     setTimeout(() => targetEl.classList.remove('hurt'), 95);
+  }
+  if (weapon.id === 'staff' && !rm) {
+    // Ice barrage: the only thing that freezes a target, and only ever
+    // from the Ancient staff. The CSS animation self-terminates, so the
+    // ice can never stick even if this timeout is lost to a freeze.
+    targetEl.classList.remove('frozen'); void targetEl.offsetWidth;
+    targetEl.classList.add('frozen');
+    setTimeout(() => targetEl.classList.remove('frozen'), 2450);
+    unlock('freeze');
   }
   const showHits = (pair, last) => {
       let sawMax = false, saw73 = false, top = 0;

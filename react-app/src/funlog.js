@@ -11,6 +11,7 @@ export const FEATS = [
   { id: 'ko-all', name: 'KO every target' },
   { id: 'pet', name: 'Get a pet drop' },
   { id: 'event', name: 'Claim a random event' },
+  { id: 'freeze', name: 'Freeze a target solid' },
 ];
 export function gotFeats() {
   try { return JSON.parse(localStorage.getItem('rw-feats') || '[]'); } catch { return []; }
