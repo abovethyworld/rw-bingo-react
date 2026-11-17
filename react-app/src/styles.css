@@ -30,12 +30,18 @@ h2{font-size:19px;margin:0 0 12px;font-weight:900} h4{margin:14px 0 6px}
 .note-bar.replay{background:var(--card2)}
 
 /* header — HTML .banner + .title-row + .dateline */
-.hero{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 14px;margin:16px 0 4px}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:0 14px;margin:16px 0 4px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.logo-title{margin:0;line-height:0}
+.tgt-fig.hurt .hero-banner{animation:hurtflash-sm .22s ease-out}
+.statsbar{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 16px;margin:10px auto 0;max-width:760px;font-size:13px;font-weight:800}
+.stat-chip{display:inline-flex;align-items:center;gap:7px}
+.stat-chip .spec-track{width:52px}
 .hero-banner{flex:1 1 100%;width:100%;max-width:600px;height:auto;display:block;border:1px solid var(--line);border-radius:14px;margin:0 auto 14px}
 .hero-txt{flex:1 1 220px;min-width:0}
 .hero-txt h1{font-size:40px;font-weight:900;margin:0;letter-spacing:.2px}
 .hero-sub{color:var(--acc2);font-weight:800;font-size:16.5px;margin-top:10px}
-.hero-btns{display:flex;gap:10px;margin-left:auto}
+.hero-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 
 /* view tabs — HTML .tabs (text tabs, white underline) */
 .tabs{display:flex;gap:26px;margin-top:20px;border-bottom:1px solid var(--hair);flex-wrap:wrap;padding:0}
@@ -542,3 +548,9 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
   .gaz-col{padding:0}
   .gaz-col + .gaz-col{border-left:none;border-top:1px solid var(--hair);margin-top:12px;padding-top:12px}
 }
+
+/* Background line scrollers (a few phrases still scroll like trade chat) */
+.spam-lane{position:absolute;left:0;width:100%;overflow:hidden}
+.spam-track{display:flex;align-items:center;gap:3.2rem;width:max-content;padding-right:3.2rem;animation:spamdrift linear infinite;will-change:transform}
+.spam-track.rev{animation-direction:reverse}
+@keyframes spamdrift{from{transform:translateX(0)}to{transform:translateX(-50%)}}

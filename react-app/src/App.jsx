@@ -11,7 +11,8 @@ import { FeedView, CompareView, PlayerView, RaceView, GazetteView } from './extr
 import { useMe, setMe } from './me.js';
 import { FEATS, gotFeats, unlock } from './funlog.js';
 import BgSpam from './bgspam.jsx';
-import { specInfo, armSpec, weaponCursorCssActive, ensureWeapon, currentWeapon, WEAPONS } from './weapons.js';
+import { weaponCursorCssActive, ensureWeapon, currentWeapon, WEAPONS } from './weapons.js';
+import { statsInfo } from './stats.js';
 
 function WeaponFollower() {
   const [w, setW] = useState(null);
@@ -41,14 +42,18 @@ function WeaponFollower() {
   return <img ref={ref} className="weapon-follower" src={import.meta.env.BASE_URL + w.file} alt="" aria-hidden="true" />;
 }
 
-function SpecBar() {
-  const [info, setInfo] = useState(specInfo);
-  useEffect(() => { const h = (e) => setInfo(e.detail); window.addEventListener('rw-spec', h); return () => window.removeEventListener('rw-spec', h); }, []);
-  if (info.armed) return <div className="specbar armed">⚡ Special armed — your next hit is a special attack!</div>;
+function StatsBar() {
+  const [stats, setStats] = useState(statsInfo);
+  useEffect(() => { const h = (e) => setStats(e.detail); window.addEventListener('rw-stats', h); return () => window.removeEventListener('rw-stats', h); }, []);
   return (
-    <button className={'specbar' + (info.charge >= 100 ? ' full' : '')} onClick={armSpec} disabled={info.charge < 100} title="Attack things to charge it">
-      <span>⚡ Spec</span><span className="spec-track"><i style={{ width: info.charge + '%' }} /></span><span>{info.charge >= 100 ? 'Tap to arm!' : info.charge + '%'}</span>
-    </button>
+    <div className="statsbar" title="Attack things to train — styles rotate like combat styles">
+      {stats.map((s) => (
+        <span key={s.id} className="stat-chip">
+          <span>{s.icon} {s.name} <b>{s.lvl}</b></span>
+          <span className="spec-track"><i style={{ width: s.pct + '%' }} /></span>
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -326,7 +331,6 @@ export default function App() {
       <div className="bg-collage" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}meme-collage.webp)` }} aria-hidden="true" />
       <BgSpam />
       <header className="hero">
-        <img className="hero-banner" src={import.meta.env.BASE_URL + 'rw-osrs-banner.webp'} alt="RW OSRS" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div className="hero-txt">
           <TitleTarget />
           <div className="hero-sub">Day {day} of 9 · Nov 14 – Nov 22 · {live ? 'Updated ' + fmtTime(d.UPDATED) : 'Showing snapshot'}</div>
@@ -344,7 +348,7 @@ export default function App() {
         </div>
       </header>
       <NpcLayer />
-      <SpecBar />
+      <StatsBar />
       <SinceBanner d={d} live={live} />
       {error && !live && <div className="note-bar">{error}</div>}
       {cutoff != null && <div className="note-bar replay">🕘 Replaying {fmtTime(cutoff, true)} — every view is showing the board as it was then. Drops and counts are exact; XP/EHB/EHP are team-pace scaled.</div>}
