@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { spawnDummyAttack, koEffects, reducedMotion } from './weapons.js';
+import { spawnDummyAttack, koEffects, reducedMotion, applyKnockback, cancelKnockback, playSfx } from './weapons.js';
 import { unlock } from './funlog.js';
 
 let petRolled = false;
@@ -18,6 +18,14 @@ let petRolled = false;
 const BASE = import.meta.env.BASE_URL;
 const MAX_HP = 99;
 
+// Real in-game pets the drop roll can give: actual pet sprites, not
+// emoji. The collection log popup and the follower both use these.
+export const PETS = [
+  { img: 'pet-beaver.png', name: 'Beaver' },
+  { img: 'pet-heron.png', name: 'Heron' },
+  { img: 'pet-rocky.png', name: 'Rocky' },
+];
+
 const LINES_HURT = ['Owchie', 'It make me upset', 'this is not fair', 'But wehy', 'Wtf',
   'Am i beign detained', 'Explain yourself', 'Y safe bro', 'Abuse of power',
   'You dont wanna mess with my mate'];
@@ -27,11 +35,37 @@ const LINES_KO = ['I got pet', 'Coal for u'];
 const LINE_BACK = 'I came to tank u';
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+// Per-target overhead lines. The cow only ever moos: "Moo" is the actual
+// overhead text cows show in the game, so every cow line is a moo. The
+// goblin gets short goblin speech (the village goblins in game shout
+// about green vs red armour).
+const COW_LINES = ['Moo', 'Moo!', 'Moo.', 'Mooo', 'Moo?'];
+const GOBLIN_LINES = ['Oi!', 'Gerroff me!', 'That hurt!', 'No fair!', 'Stop it!', 'Owww!', 'Green is best!', 'Meanie!'];
+const CHOCO_LINES = ['Still dry', 'Next one for sure', 'It owes me', 'Been here for days', 'Pleae drop', 'Just one unique'];
+const MK_LINES = ['Skree!', 'Hisss', '*chittering*', 'Reee!'];
+const LINES_BY_ID = { cow: COW_LINES, goblin: GOBLIN_LINES, choco: CHOCO_LINES, maggotking: MK_LINES };
+
+// Real game sounds per target. The cow's come from the OSRS wiki's
+// sound files (hit / death / moo). The goblin and human sounds were
+// rendered from the game cache's own synth data (Jagex sound IDs 472
+// goblin_hit, 471 goblin_death, 513 human_hit, 512 human_death — the
+// guard uses the exact same human sounds as the man, in game too).
+const NPC_SFX = {
+  cow: { hit: 'sfx-cow-hit.wav', die: 'sfx-cow-death.wav', back: 'sfx-cow-moo.wav' },
+  goblin: { hit: 'sfx-goblin-hit.wav', die: 'sfx-goblin-death.wav' },
+  man: { hit: 'sfx-man-hit.wav', die: 'sfx-man-death.wav' },
+  varrock: { hit: 'sfx-guard-hit.wav', die: 'sfx-guard-death.wav' },
+  choco: { hit: 'sfx-man-hit.wav', die: 'sfx-man-death.wav' },
+};
+
 function lsGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 
-export function AttackTarget({ id, name, className = '', figClassName = '', showKo = true, children }) {
-  const [hp, setHp] = useState(MAX_HP);
+export function AttackTarget({ id, name, className = '', figClassName = '', showKo = true, maxHp = MAX_HP, onKo = null, noRespawn = false, hpAlways = false, children }) {
+  const myLines = LINES_BY_ID[id] || null;
+  const sfx = NPC_SFX[id] || null;
+  const sfxAt = useRef(0);
+  const [hp, setHp] = useState(maxHp);
   const [kos, setKos] = useState(() => {
     const own = lsGet('rw-ko-' + id);
     const seed = own != null ? own : (id === 'man' ? lsGet('rw-dummy-kos') : null);
@@ -44,7 +78,7 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
   const wrapRef = useRef(null);
   const figRef = useRef(null);
   const wobRef = useRef(null);
-  const hpRef = useRef(MAX_HP);
+  const hpRef = useRef(maxHp);
   const deadRef = useRef(false);
   const hideTimer = useRef(0);
   const respawnTimer = useRef(0);
@@ -97,20 +131,25 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
     if (w.raf) { cancelAnimationFrame(w.raf); w.raf = 0; }
     w.a = 0; w.v = 0;
     if (wobRef.current) wobRef.current.style.transform = '';
+    cancelKnockback(figRef.current);
+    if (sfx) playSfx(sfx.die, 0.55);
     koEffects(wrapRef.current);
-    showOh(pick(LINES_KO), 'ko', true);
+    if (onKo) onKo();
+    showOh(pick(myLines || LINES_KO), 'ko', true);
     const n = (parseInt(lsGet('rw-ko-' + id) || '0', 10) || 0) + 1;
     lsSet('rw-ko-' + id, String(n));
     setKos(n);
     unlock('ko-' + id);
     if (['varrock', 'man', 'cow', 'goblin', 'title'].every((x) => (x === id ? n : parseInt(lsGet('rw-ko-' + x) || '0', 10) || 0) >= 1)) unlock('ko-all');
+    if (noRespawn) return;
     respawnTimer.current = setTimeout(() => {
-      hpRef.current = MAX_HP;
-      setHp(MAX_HP);
+      hpRef.current = maxHp;
+      setHp(maxHp);
       deadRef.current = false;
       setDead(false);
       setSpawning(true);
-      if (Math.random() < 0.5) showOh(LINE_BACK, '', true);
+      if (sfx && sfx.back && Math.random() < 0.5) playSfx(sfx.back, 0.4);
+      if (Math.random() < 0.5) showOh(myLines ? pick(myLines) : LINE_BACK, '', true);
       setTimeout(() => setSpawning(false), 500);
     }, 1500);
   };
@@ -120,6 +159,10 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
     if (wasSpec) { showOh('Special attack!', 'big', true); unlock('spec'); }
     if (hits.some((d) => d >= 73)) unlock('first73');
     const total = hits.reduce((s, d) => s + d, 0);
+    if (sfx && total > 0) {
+      const now = performance.now();
+      if (now - sfxAt.current > 150) { sfxAt.current = now; playSfx(sfx.hit, 0.5); }
+    }
     const next = Math.max(0, hpRef.current - total);
     hpRef.current = next;
     setHp(next);
@@ -127,11 +170,12 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
     clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => setHpOn(false), 4000);
     if (total > 0 && !reducedMotion()) wobble(clickDir.current * (26 + total * 4.2));
+    if (total > 0) applyKnockback(figRef.current, Math.min(1.4, 0.35 + total / 50), clickDir.current);
     if (next <= 0 && last) { die(); return; }
     if (total > 0) {
-      if (hits.some((d) => d >= 73) || total >= 45) showOh(pick(LINES_BIG), 'big', true);
-      else if (next <= 25 && Math.random() < 0.7) showOh(pick(LINES_LOW), '');
-      else if (Math.random() < 0.55) showOh(pick(LINES_HURT), '');
+      if (hits.some((d) => d >= 73) || total >= 45) showOh(pick(myLines || LINES_BIG), 'big', true);
+      else if (next <= 25 && Math.random() < 0.7) showOh(pick(myLines || LINES_LOW), '');
+      else if (Math.random() < 0.55) showOh(pick(myLines || LINES_HURT), '');
     }
   };
 
@@ -144,7 +188,7 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
     spawnDummyAttack(wrap, fig, { onBatch: applyBatch });
     if (!petRolled && Math.random() < 1 / 300) {
       petRolled = true;
-      window.dispatchEvent(new CustomEvent('rw-pet', { detail: pick(['🐱', '🐶', '🐮', '🦎', '🐤']) }));
+      window.dispatchEvent(new CustomEvent('rw-pet', { detail: pick(PETS) }));
       unlock('pet');
     }
   };
@@ -152,12 +196,12 @@ export function AttackTarget({ id, name, className = '', figClassName = '', show
   return (
     <div ref={wrapRef} className={'tgt-wrap ' + className}>
       {oh && <div key={oh.k} className={'tgt-oh ' + oh.cls} aria-hidden="true">{oh.text}</div>}
-      <div className={'tgt-hp' + (hpOn && !dead ? ' on' : '')} aria-hidden="true">
-        <i style={{ width: (hp / MAX_HP) * 100 + '%' }} />
+      <div className={'tgt-hp' + ((hpOn || hpAlways) && !dead ? ' on' : '')} aria-hidden="true">
+        <i style={{ width: (hp / maxHp) * 100 + '%' }} />
       </div>
       <div ref={figRef} role="button" tabIndex={0}
         className={'tgt-fig ' + figClassName + (dead ? ' dead' : '') + (spawning ? ' spawn' : '')}
-        aria-label={`Attack the ${name}, ${hp} of ${MAX_HP} HP`}
+        aria-label={`Attack the ${name}, ${hp} of ${maxHp} HP`}
         onPointerDown={(e) => attack(e.clientX)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attack(null); } }}>
         <span className="tgt-wob" ref={wobRef}>{children}</span>
@@ -177,13 +221,54 @@ export function TitleTarget() {
 }
 
 const NPCS = [
-  { id: 'varrock', name: 'Varrock guard', src: 'npc-varrock.png', side: 'left', anim: 'anim-crab' },
-  { id: 'man', name: 'Lumbridge man', src: 'npc-man.png', side: 'left' },
+  { id: 'varrock', name: 'Varrock guard', src: 'npc-varrock.png', side: 'left', anim: 'anim-guard' },
+  { id: 'man', name: 'Lumbridge man', src: 'npc-man.png', side: 'left', anim: 'anim-man' },
   { id: 'cow', name: 'cow', src: 'npc-cow.png', side: 'right', anim: 'anim-cow', figCls: 'tgt-fig-cow' },
-  { id: 'goblin', name: 'goblin', src: 'npc-goblin.png', side: 'right' },
+  { id: 'goblin', name: 'goblin', src: 'npc-goblin.png', side: 'right', anim: 'anim-goblin' },
 ];
 
-export function NpcLayer() {
+// Choco (Ross) stands next to the Maggot King, forever attacking it:
+// his character card lunges at the boss on a loop and the boss flinches.
+// BOTH of them are attackable. Killing Choco is just griefing (his own
+// KO count, like every other target), but killing the boss is your
+// Maggot King KC: tracked under the pair (persisted by AttackTarget as
+// rw-ko-maggotking), and each boss KO rolls 1/12 for a Maggot King
+// unique. A drop fires the collection log popup (App's ClogDrop) with
+// the KC and the luck percentile. Choco's picture is his Discord
+// avatar (a clown photo card was tried Nov 17; Gavin sent it back).
+const CHOCO_RATE = 1 / 12;
+const CHOCO_DROPS = ['Elder venator fang', 'Crimson kisten'];
+
+export function ChocoScene({ av, rossKc }) {
+  const [kc, setKc] = useState(() => parseInt(lsGet('rw-ko-maggotking') || '0', 10) || 0);
+  if (!av) return null;
+  const onBossKo = () => {
+    const n = (parseInt(lsGet('rw-ko-maggotking') || '0', 10) || 0) + 1;
+    setKc(n);
+    if (Math.random() < CHOCO_RATE) {
+      const byNow = Math.round((1 - Math.pow(1 - CHOCO_RATE, n)) * 100);
+      window.dispatchEvent(new CustomEvent('rw-clog', { detail: { name: pick(CHOCO_DROPS), kc: n, luckier: 100 - byNow } }));
+    }
+  };
+  return (
+    <div className="choco-scene">
+      <div className="choco-pair">
+        <AttackTarget id="choco" name="Choco" className="tgt-choco" figClassName="tgt-fig-choco">
+          <img className="tgt-img choco-av anim-choco" src={av} alt="" draggable="false" />
+          <span className="choco-name">Choco</span>
+        </AttackTarget>
+        <AttackTarget id="maggotking" name="Maggot King" className="tgt-mk" figClassName="tgt-fig-mk" showKo={false} onKo={onBossKo}>
+          <img className="tgt-img mk-img" src={BASE + 'mapboss/boss-39.png'} alt="" draggable="false" />
+          <span className="tgt-fx" style={{ '--sp': `url(${new URL(BASE + 'mapboss/boss-39.png', document.baseURI).href})` }} aria-hidden="true" />
+          <span className="choco-name">Maggot King</span>
+        </AttackTarget>
+      </div>
+      <div className="choco-kc">Your Maggot King KC: <b>{kc}</b>{rossKc ? <span> · Ross is at {rossKc}</span> : null}</div>
+    </div>
+  );
+}
+
+export function NpcLayer({ chocoAv, rossKc } = {}) {
   const [wide, setWide] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1600px)').matches);
   useEffect(() => {
@@ -196,15 +281,16 @@ export function NpcLayer() {
     <AttackTarget key={n.id} id={n.id} name={n.name} className="tgt-npc"
       figClassName={'tgt-fig-npc' + (n.figCls ? ' ' + n.figCls : '')}>
       <img className={'tgt-img' + (n.anim ? ' ' + n.anim : '')} src={BASE + n.src} alt="" draggable="false" />
+      <span className="tgt-fx" style={{ '--sp': `url(${new URL(BASE + n.src, document.baseURI).href})` }} aria-hidden="true" />
     </AttackTarget>
   );
   if (wide) {
     return (
       <>
         <div className="npc-rail left">{NPCS.filter((n) => n.side === 'left').map(render)}</div>
-        <div className="npc-rail right">{NPCS.filter((n) => n.side === 'right').map(render)}</div>
+        <div className="npc-rail right">{NPCS.filter((n) => n.side === 'right').map(render)}<ChocoScene av={chocoAv} rossKc={rossKc} /></div>
       </>
     );
   }
-  return <div className="npc-strip">{NPCS.map(render)}</div>;
+  return <div className="npc-strip">{NPCS.map(render)}<ChocoScene av={chocoAv} rossKc={rossKc} /></div>;
 }

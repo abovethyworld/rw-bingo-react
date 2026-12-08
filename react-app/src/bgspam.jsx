@@ -93,8 +93,8 @@ function Phrase({ text, fx, seed }) {
   if (fx === 'wave') {
     return (
       <span className="spam-phrase fx-wave" aria-hidden="true">
-        {text.split('').map((ch, i) => (
-          <span key={i} className="wv" style={{ animationDelay: ((seed * 7 + i) % 14) * 0.09 + 's' }}>{ch === ' ' ? ' ' : ch}</span>
+        {Array.from({ length: Math.ceil(text.length / 3) }, (_, k) => text.slice(k * 3, k * 3 + 3)).map((chunk, i) => (
+          <span key={i} className="wv" style={{ animationDelay: ((seed * 7 + i) % 14) * 0.09 + 's' }}>{chunk}</span>
         ))}
       </span>
     );

@@ -10,6 +10,7 @@ import { unlock } from './funlog.js';
 import { gainCombatXp } from './stats.js';
 import dmgSplatUrl from './assets/hitsplat-damage.png';
 import zeroSplatUrl from './assets/hitsplat-zero.png';
+import maxSplatUrl from './assets/hitsplat-max.png';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -41,7 +42,10 @@ function rollWeapon() {
 
 function applyWeapon(w) {
   current = w;
-  document.documentElement.style.setProperty('--weapon-cursor', `url("${BASE}${w.file}") ${w.hotspot[0]} ${w.hotspot[1]}, auto`);
+  // Respect the mouse toggle: attacks re-apply the weapon after every
+  // click, and without this check that stomped the toggle's 'auto' and
+  // the weapon cursor came straight back on the next click.
+  document.documentElement.style.setProperty('--weapon-cursor', cursorEnabled() ? `url("${new URL(BASE + w.file, document.baseURI).href}") ${w.hotspot[0]} ${w.hotspot[1]}, auto` : 'auto');
   window.dispatchEvent(new CustomEvent('rw-weapon', { detail: w.id }));
 }
 
@@ -59,7 +63,7 @@ export function ensureWeapon() {
 export function currentWeapon() { return current; }
 
 export function initWeaponCursor() {
-  if (reducedMotion()) return;
+  if (reducedMotion() || !cursorEnabled()) return;
   // Preload every icon: a browser shows the fallback cursor until a cursor
   // image has loaded, so the first swap would otherwise flicker.
   for (const w of WEAPONS) { const img = new Image(); img.src = BASE + w.file; }
@@ -71,14 +75,19 @@ export function initWeaponCursor() {
 // the source design's per-sound levels (hit .5, specs .7-.8) times a 0.5
 // master. A weapon's sound only ever plays with that weapon's attack.
 // Missing files can never error: playback failures are swallowed.
+// Normal and special-attack sounds are separate files, taken from each
+// weapon's own wiki page sound table. The DDS plays its puncture file
+// for both: the wiki lists no separate normal-hit file for it.
 const SFX = {
-  whip:  { files: ['sfx-whip.wav'],  vol: 0.25 },
-  staff: { files: ['sfx-barrage.wav'], vol: 0.35 },
-  dds:   { files: ['sfx-dds.wav'],   vol: 0.375 },
-  ags:   { files: ['sfx-ags.wav'],   vol: 0.4 },
-  gmaul: { files: ['sfx-gmaul.wav'], vol: 0.375 },
-  claws: { files: ['sfx-claws-1.wav', 'sfx-claws-2.wav', 'sfx-claws-3.wav'], vol: 0.375 },
+  whip:  { normal: { files: ['sfx-whip.wav'], vol: 0.25 }, spec: { files: ['sfx-whip-spec.wav'], vol: 0.32 } },
+  staff: { normal: { files: ['sfx-barrage.wav'], vol: 0.35 }, spec: { files: ['sfx-barrage.wav'], vol: 0.35 } },
+  dds:   { normal: { files: ['sfx-dds.wav'], vol: 0.34 }, spec: { files: ['sfx-dds.wav'], vol: 0.375 } },
+  ags:   { normal: { files: ['sfx-ags-normal.wav'], vol: 0.3 }, spec: { files: ['sfx-ags.wav'], vol: 0.4 } },
+  gmaul: { normal: { files: ['sfx-gmaul-normal.wav'], vol: 0.3 }, spec: { files: ['sfx-gmaul.wav'], vol: 0.375 } },
+  claws: { normal: { files: ['sfx-claws-normal.wav'], vol: 0.3 }, spec: { files: ['sfx-claws-1.wav', 'sfx-claws-2.wav', 'sfx-claws-3.wav'], vol: 0.375 } },
+  voidwaker: { normal: { files: ['sfx-hacksword-slash.wav', 'sfx-hacksword-stab.wav'], vol: 0.3 }, spec: null },
 };
+const LEVELUP_SFX = { attack: 'sfx-levelup-attack.wav', strength: 'sfx-levelup-strength.wav', defence: 'sfx-levelup-defence.wav', hitpoints: 'sfx-levelup-hitpoints.wav' };
 const audioCache = {};
 function loadAudio(file) {
   if (!audioCache[file]) { const a = new Audio(BASE + file); a.preload = 'auto'; audioCache[file] = a; }
@@ -89,24 +98,40 @@ export function soundEnabled() {
 }
 export function setSoundEnabled(on) {
   try { localStorage.setItem('rw-sound', on ? '1' : '0'); } catch {}
-  if (on) for (const k in SFX) for (const f of SFX[k].files) loadAudio(f); // warm the cache inside the toggle click
+  if (on) for (const k in SFX) for (const kind of ['normal', 'spec']) { const s = SFX[k][kind]; if (s) for (const f of s.files) loadAudio(f); } // warm the cache inside the toggle click
 }
-function playSfx(file, vol, delay = 0) {
+// Master volume from the sound dock slider (0..1), on top of each
+// sound's own level.
+export function masterVolume() {
+  try { const v = parseFloat(localStorage.getItem('rw-vol')); return isNaN(v) ? 0.9 : Math.max(0, Math.min(1, v)); } catch { return 0.9; }
+}
+export function setMasterVolume(v) {
+  try { localStorage.setItem('rw-vol', String(v)); } catch {}
+  window.dispatchEvent(new CustomEvent('rw-vol'));
+}
+export function playSfx(file, vol, delay = 0) {
   if (!soundEnabled()) return;
+  if (document.body && document.body.classList.contains('perf')) return;
   const go = () => {
     try {
       const a = loadAudio(file).cloneNode();
-      a.volume = vol;
+      a.volume = Math.max(0, Math.min(1, vol * masterVolume()));
       const p = a.play();
       if (p && p.catch) p.catch(() => {});
     } catch {}
   };
   if (delay > 0) setTimeout(go, delay); else go();
 }
-function weaponSounds(w) {
-  const s = SFX[w.id];
-  if (!s) return;
-  if (w.id === 'claws') { playSfx(s.files[0], s.vol, 0); playSfx(s.files[1], s.vol, 410); playSfx(s.files[2], s.vol, 670); }
+export function playNamedSfx(file, vol = 0.4) { playSfx(file, vol); }
+export function playLevelUpSound(skill) { const f = LEVELUP_SFX[skill]; if (f) playSfx(f, 0.55); }
+let hackAlt = 0;
+function weaponSounds(w, wasSpec) {
+  const entry = SFX[w.id];
+  if (!entry) return;
+  const s = wasSpec ? entry.spec : entry.normal;
+  if (!s) return; // the Voidwaker spec plays its own layered combo
+  if (w.id === 'claws' && wasSpec) { playSfx(s.files[0], s.vol, 0); playSfx(s.files[1], s.vol, 410); playSfx(s.files[2], s.vol, 670); }
+  else if (w.id === 'voidwaker') { playSfx(s.files[hackAlt % s.files.length], s.vol, 0); hackAlt += 1; }
   else playSfx(s.files[0], s.vol, 0);
 }
 
@@ -116,10 +141,12 @@ function normalRoll(w) {
   return Math.random() < w.acc ? 1 + Math.floor(Math.random() * w.max) : 0;
 }
 
-// AGS: if the hit lands, 1 in 3 of the time it is exactly 73, else 1..72.
+// AGS normal swings roll like any other weapon, up to the godsword's
+// normal max of 55. The 73 belongs to the special attack alone (see
+// attackRolls): it used to leak into normal swings 1 time in 3, which
+// made the "73" event fire on ~38% of AGS attacks.
 function agsRoll(w) {
-  if (Math.random() >= w.acc) return 0;
-  return Math.random() < 1 / 3 ? 73 : 1 + Math.floor(Math.random() * 72);
+  return Math.random() < w.acc ? 1 + Math.floor(Math.random() * 55) : 0;
 }
 
 // Dragon claws: up to 4 accuracy rolls; the first that lands sets the
@@ -173,11 +200,8 @@ export function attackRolls() {
 
 // --- Hitsplats --------------------------------------------------------------
 
-// Max-hit splat drawn in code (orange burst); normal and miss splats use
-// the in-game damage / zero sprites bundled in src/assets.
-const SPLAT_POINTS = '97,50 84,57 93,68 78,69 83,83 68,77 68,93 57,86 50,97 43,85 32,93 31,79 17,83 22,69 7,68 18,56 3,50 14,43 7,32 20,30 17,17 31,21 32,7 43,17 50,3 56,18 68,7 71,19 83,17 80,30 93,32 84,43';
-const MAX_SPLAT_URL = 'data:image/svg+xml;utf8,' + encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><polygon points="${SPLAT_POINTS}" fill="#e8641b" stroke="#8f2f05" stroke-width="3" stroke-linejoin="round"/></svg>`);
+// All three splats are the genuine in-game sprites bundled in
+// src/assets: damage (red), zero (blue), and the max-hit variant.
 
 // Per-tile splat slots, as % of the tile: centre, above, lower-left,
 // lower-right. A new splat takes the first free slot; when all four are
@@ -208,15 +232,16 @@ function spawnSplat(cellEl, boardEl, weapon, dmg) {
   }
   const kind = splatKind(weapon, dmg);
   const cellW = cellEl.getBoundingClientRect().width || 44;
-  const base = Math.max(28, Math.min(44, cellW * 0.58));
-  const size = kind === 'max' ? base * (50 / 44) : kind === 'm73' ? base * (56 / 44) : base;
+  // One size for every splat on a target, whatever the weapon or the
+  // hit: a max hit is marked by its gold art, not by being bigger.
+  const size = Math.max(28, Math.min(44, cellW * 0.58));
   const el = document.createElement('span');
   el.className = 'hitsplat ' + kind;
   if (reducedMotion()) el.style.animation = 'none';
   el.style.left = SLOTS[idx][0] + '%';
   el.style.top = SLOTS[idx][1] + '%';
   el.style.width = size + 'px';
-  el.style.backgroundImage = `url("${kind === 'miss' ? zeroSplatUrl : kind === 'dmg' ? dmgSplatUrl : MAX_SPLAT_URL}")`;
+  el.style.backgroundImage = `url("${kind === 'miss' ? zeroSplatUrl : kind === 'dmg' ? dmgSplatUrl : maxSplatUrl}")`;
   el.setAttribute('aria-hidden', 'true');
   const b = document.createElement('b');
   b.textContent = dmg;
@@ -229,7 +254,7 @@ function spawnSplat(cellEl, boardEl, weapon, dmg) {
     if (liveSplats.delete(el)) el.remove();
     const s = tileSlots.get(cellEl);
     if (s && s[idx] === el) s[idx] = null;
-  }, kind === 'm73' ? 1650 : 1150);
+  }, 1150);
   // Splat centre in board coordinates, for the particle burst.
   const br = boardEl.getBoundingClientRect(), cr = cellEl.getBoundingClientRect();
   return { x: cr.left - br.left + (SLOTS[idx][0] / 100) * cr.width, y: cr.top - br.top + (SLOTS[idx][1] / 100) * cr.height, kind };
@@ -294,8 +319,11 @@ function stepFx(now) {
 
 // --- Screen flash and shake -------------------------------------------------
 
-let flashEl = null, flashTimer = 0;
+let flashEl = null, flashTimer = 0, lastFlashAt = 0;
 function screenFlash(opacity, ms) {
+  const now = performance.now();
+  if (now - lastFlashAt < 350) return;
+  lastFlashAt = now;
   if (!flashEl || !flashEl.isConnected) {
     flashEl = document.createElement('div');
     flashEl.className = 'fx-flash';
@@ -338,6 +366,57 @@ export function koEffects(containerEl) {
   shakeMag(5);
 }
 
+// --- Knockback ------------------------------------------------------------------
+// Nick's letters get physically knocked back by a hit and spring home
+// (his spring runs k=120, c=17). Same here: a hit shoves the target
+// away from the click and it springs back. State is kept per element.
+const kbState = new WeakMap();
+export function applyKnockback(el, power, dirX) {
+  if (!el || reducedMotion()) return;
+  let s = kbState.get(el);
+  if (!s) { s = { x: 0, y: 0, vx: 0, vy: 0, raf: 0 }; kbState.set(el, s); }
+  const p = Math.max(0.25, Math.min(1.5, power));
+  s.vx += dirX * 300 * p;
+  s.vy -= 170 * p;
+  if (s.raf) return;
+  let last = performance.now();
+  const step = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    s.vx += (-120 * s.x - 17 * s.vx) * dt;
+    s.vy += (-120 * s.y - 17 * s.vy) * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    s.x = Math.max(-30, Math.min(30, s.x)); s.y = Math.max(-18, Math.min(18, s.y));
+    el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px)`;
+    if (Math.abs(s.x) > 0.2 || Math.abs(s.y) > 0.2 || Math.abs(s.vx) > 4 || Math.abs(s.vy) > 4) s.raf = requestAnimationFrame(step);
+    else { s.raf = 0; s.x = 0; s.y = 0; s.vx = 0; s.vy = 0; el.style.transform = ''; }
+  };
+  s.raf = requestAnimationFrame(step);
+}
+export function cancelKnockback(el) {
+  const s = el && kbState.get(el);
+  if (!s) return;
+  if (s.raf) cancelAnimationFrame(s.raf);
+  s.raf = 0; s.x = 0; s.y = 0; s.vx = 0; s.vy = 0;
+  el.style.transform = '';
+}
+
+// --- Mouse effect toggle ----------------------------------------------------------
+// The dock's mouse button turns the weapon cursor (CSS cursor and its
+// follower) off and back on. Off means the plain system cursor.
+export function cursorEnabled() {
+  try { return localStorage.getItem('rw-cursor') !== '0'; } catch { return true; }
+}
+export function setCursorEnabled(on) {
+  try { localStorage.setItem('rw-cursor', on ? '1' : '0'); } catch {}
+  if (!on) {
+    document.documentElement.classList.remove('wf-on');
+    document.documentElement.style.setProperty('--weapon-cursor', 'auto');
+  } else if (current) {
+    applyWeapon(current);
+  }
+  window.dispatchEvent(new CustomEvent('rw-cursor'));
+}
+
 // --- The attack ---------------------------------------------------------------
 // One attack on a target element inside a board/container element.
 // Effects never block the target's own click: splats and particles are
@@ -350,35 +429,55 @@ export function koEffects(containerEl) {
 // the first batch, 600ms later for the claws second pair — so a target
 // with HP (the training dummy) can take the damage; isLast marks the
 // final batch of the attack, and only then may the target die.
+const lastHitAt = new WeakMap();
+let recentHits = [];
 function performAttack(boardEl, targetEl, hooks) {
   if (!boardEl || !targetEl) return;
+  // Spam guard: mashing attacks used to pile up splats, bursts, shakes
+  // and sounds until the page crawled. One swing per target per 120ms,
+  // and a global ceiling, keeps the toys cheap no matter how hard
+  // anyone mashes.
+  const now = performance.now();
+  if (now - (lastHitAt.get(targetEl) || 0) < 120) return;
+  lastHitAt.set(targetEl, now);
+  recentHits = recentHits.filter((t) => now - t < 500);
+  if (recentHits.length >= 16) return;
+  recentHits.push(now);
   const rm = reducedMotion();
   const fullFx = !rm && !coarsePointer();
   const { weapon, hits } = attackRolls();
   const wasSpec = consumeSpecUsed();
-  gainCombatXp(hits.reduce((a, b) => a + b, 0));
-  weaponSounds(weapon);
+  const totalDmg = hits.reduce((a, b) => a + b, 0);
+  gainCombatXp(totalDmg);
+  weaponSounds(weapon, wasSpec);
   if (!rm) {
     targetEl.classList.add('hurt');
     setTimeout(() => targetEl.classList.remove('hurt'), 95);
   }
-  if (wasSpec && weapon.id === 'voidwaker' && !rm) {
+  if (wasSpec && weapon.id === 'voidwaker') {
     // Disrupt: the Voidwaker spec lands as a lightning strike on the
-    // target, with its thunder crack. The bolt animation removes
-    // itself; the timeout only clears the class.
-    targetEl.classList.remove('zapped'); void targetEl.offsetWidth;
-    targetEl.classList.add('zapped');
-    setTimeout(() => targetEl.classList.remove('zapped'), 560);
+    // target, with its thunder crack. The SOUND is not motion, so it
+    // plays even when reduced motion calms the visuals (it used to sit
+    // inside the !rm gate, which is why it could never be heard on a
+    // reduce-motion machine). The bolt animation removes itself; the
+    // timeout only clears the class.
     playSfx('sfx-voidwaker.wav', 0.45);
     playSfx('sfx-thunder.wav', 0.4, 70);
+    if (!rm) {
+      targetEl.classList.remove('zapped'); void targetEl.offsetWidth;
+      targetEl.classList.add('zapped');
+      setTimeout(() => targetEl.classList.remove('zapped'), 560);
+    }
   }
-  if (weapon.id === 'staff' && !rm) {
+  if (weapon.id === 'staff' && !rm && totalDmg > 0) {
     // Ice barrage: the only thing that freezes a target, and only ever
-    // from the Ancient staff. The CSS animation self-terminates, so the
-    // ice can never stick even if this timeout is lost to a freeze.
-    targetEl.classList.remove('frozen'); void targetEl.offsetWidth;
-    targetEl.classList.add('frozen');
-    setTimeout(() => targetEl.classList.remove('frozen'), 2450);
+    // from the Ancient staff. The banner never freezes: a tint over a
+    // photograph reads as a pale box, not ice.
+    if (!targetEl.classList.contains('tgt-fig-title')) {
+      targetEl.classList.remove('frozen'); void targetEl.offsetWidth;
+      targetEl.classList.add('frozen');
+      setTimeout(() => targetEl.classList.remove('frozen'), 1650);
+    }
     unlock('freeze');
   }
   const showHits = (pair, last) => {
@@ -396,12 +495,15 @@ function performAttack(boardEl, targetEl, hooks) {
         else if (sawMax) screenFlash(0.08, 300);
         if (top > 0) screenShake(top);
       }
+      if (top > 0 && targetEl.classList && targetEl.classList.contains('cell')) {
+        applyKnockback(targetEl, Math.min(0.7, top / 60), Math.random() < 0.5 ? -1 : 1);
+      }
       if (hooks && hooks.onBatch) hooks.onBatch(pair, weapon, last, wasSpec);
     };
     if (weapon.hits === 'claws') {
       showHits(hits.slice(0, 2), false);
       const rest = hits.slice(2);
-      setTimeout(() => showHits(rest, true), 600);
+      setTimeout(() => showHits(rest, true), 250);
     } else {
       showHits(hits, true);
     }

@@ -10,13 +10,13 @@ export const FEATS = [
   { id: 'ko-title', name: 'KO the bingo title' },
   { id: 'ko-all', name: 'KO every target' },
   { id: 'pet', name: 'Get a pet drop' },
-  { id: 'event', name: 'Claim a random event' },
   { id: 'freeze', name: 'Freeze a target solid' },
 ];
 export function gotFeats() {
-  try { return JSON.parse(localStorage.getItem('rw-feats') || '[]'); } catch { return []; }
+  try { return JSON.parse(localStorage.getItem('rw-feats') || '[]').filter((id) => FEATS.some((f) => f.id === id)); } catch { return []; }
 }
 export function unlock(id) {
+  if (!FEATS.some((f) => f.id === id)) return;
   const got = gotFeats();
   if (got.includes(id)) return;
   got.push(id);

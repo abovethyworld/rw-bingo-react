@@ -166,15 +166,54 @@ export function dayOf9(now) {
   const today = new Date(new Date(now).toLocaleString('en-US', { timeZone: ET })).setHours(0, 0, 0, 0);
   return Math.max(1, Math.min(9, Math.round((today - startDay) / 86400000) + 1));
 }
+import { EHP7_RATES } from './ehp7.js';
 export const WOM_URL = 'https://api.wiseoldman.net/v2/competitions/165771';
+const EHP7_SKILLS = ['slayer', 'sailing', 'crafting', 'fishing', 'runecrafting', 'firemaking', 'hunter'];
+function bracketHours(methods, start, gained) {
+  if (!methods || !gained) return 0;
+  const end = start + gained;
+  let h = 0;
+  for (let i = 0; i < methods.length; i++) {
+    const lo = Math.max(start, methods[i][0]);
+    const hi = Math.min(end, i + 1 < methods.length ? methods[i + 1][0] : Infinity);
+    if (hi > lo) h += (hi - lo) / methods[i][1];
+  }
+  return h;
+}
 export function womPlayers(json) {
   const parts = (json && json.participations) || [];
-  const delta = (p, m) => { const ds = p.deltas || []; for (const x of ds) if (x.metric === m) return (x.values && x.values.gained) || 0; return 0; };
-  return parts.map((p) => ({
-    name: (p.player && (p.player.displayName || p.player.username)) || '?',
-    team: p.teamName || '',
-    ti: teamIdx(p.teamName),
-    xp: delta(p, 'overall'), ehb: delta(p, 'ehb'), ehp: delta(p, 'ehp'),
-    metric: (m) => delta(p, m),
-  }));
+  const draw = (p, m) => { const ds = p.deltas || []; for (const x of ds) if (x.metric === m) return x.values || {}; return {}; };
+  const delta = (p, m) => draw(p, m).gained || 0;
+  return parts.map((p) => {
+    const type = (p.player && p.player.type) || '';
+    const cfg = type === 'regular' ? 'main' : type === 'ultimate' ? 'ultimate' : 'ironman';
+    const rates = EHP7_RATES[cfg];
+    const ehpParts = {};
+    let ehp = 0;
+    EHP7_SKILLS.forEach((m) => { const v = draw(p, m); const h = bracketHours(rates[m], v.start || 0, v.gained || 0); ehpParts[m] = h; ehp += h; });
+    return {
+      name: (p.player && (p.player.displayName || p.player.username)) || '?',
+      team: p.teamName || '',
+      ti: teamIdx(p.teamName),
+      xp: delta(p, 'overall'), ehb: delta(p, 'ehb'), ehp, ehpParts,
+      metric: (m) => delta(p, m),
+    };
+  });
 }
+
+// Small webp twin of a shot image: the sync writes shots/thumb/<name>.webp
+// beside every shot. List thumbnails point at the twin (a full camera
+// image costs ~7 MB decoded even drawn at 50px); the lightbox keeps the
+// full file. thumbFallback swaps back to the full image when no twin
+// exists yet.
+export const thumbOf = (p) => {
+  if (!p) return '';
+  const t = String(p);
+  if (!t.includes('/shots/') || t.includes('/shots/thumb/')) return asset(t);
+  return asset(t.replace('/shots/', '/shots/thumb/').replace(/\.(jpe?g|png)$/i, '.webp'));
+};
+export const thumbFallback = (e) => {
+  const el = e.currentTarget;
+  const f = el.getAttribute('data-full');
+  if (f && el.src !== f) el.src = f;
+};

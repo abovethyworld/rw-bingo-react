@@ -26,6 +26,7 @@ h2{font-size:19px;margin:0 0 12px;font-weight:900} h4{margin:14px 0 6px}
 .btn:hover{border-color:var(--acc);color:var(--acc2)}
 .pill{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:8px 18px;font-weight:800;font-size:14.5px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
 .pill:hover{border-color:var(--acc);color:var(--acc2)}
+.pill.on{background:var(--gold);border-color:var(--gold);color:#231a04}
 .note-bar{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0;color:var(--mut);font-size:13.5px;line-height:1.45}
 .note-bar.replay{background:var(--card2)}
 
@@ -43,7 +44,7 @@ h2{font-size:19px;margin:0 0 12px;font-weight:900} h4{margin:14px 0 6px}
 .hero-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 
 /* view tabs — HTML .tabs (text tabs, white underline) */
-.tabs{display:flex;gap:26px;margin-top:20px;border-bottom:1px solid var(--hair);flex-wrap:wrap;padding:0}
+.tabs{display:flex;gap:26px;margin-top:14px;border-bottom:1px solid var(--hair);flex-wrap:wrap;padding:10px 8px;justify-content:center;position:sticky;top:0;z-index:940;background:rgba(7,10,18,.97)}
 .nav-group{position:relative;display:inline-flex}
 .nav-menu{position:absolute;top:calc(100% + 8px);left:-8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:2px;z-index:700;min-width:180px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
 .nav-menu .tab{text-align:left;padding:9px 10px;border-bottom:none;border-radius:8px;min-height:40px}
@@ -93,11 +94,11 @@ h2{font-size:19px;margin:0 0 12px;font-weight:900} h4{margin:14px 0 6px}
 .tcard-pts .big{font-weight:900;font-size:16.5px;color:var(--gold)}
 .ehb-line{color:var(--grn);font-weight:900;font-size:16.5px}
 .board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;grid-auto-rows:1fr;margin-bottom:8px}
-.cell{position:relative;aspect-ratio:1;border-radius:10px;border:1.5px solid var(--tileline);background:var(--tile);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 3px;gap:2px;min-width:0;overflow:hidden;transition:transform .08s;color:var(--ink)}
+.cell{position:relative;aspect-ratio:1;border-radius:10px;border:1.5px solid var(--tileline);background:var(--tile);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px 2px;gap:1px;min-width:0;overflow:hidden;transition:transform .08s;color:var(--ink)}
 @media(hover:hover){.cell:hover{transform:translateY(-1px);border-color:var(--acc)}}
 .cell.done{background:var(--grnfill);border-color:var(--grn)}
-.cell .ticon{width:44% !important;height:44% !important;object-fit:contain;image-rendering:pixelated}
-.cell-name{font-size:10.5px;font-weight:800;line-height:1.15;text-align:center;color:#e7eeff;overflow-wrap:anywhere;max-width:100%;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cell .ticon{flex:1 1 auto;min-height:10px;width:auto !important;height:auto !important;max-width:56%;max-height:48%;object-fit:contain;image-rendering:pixelated}
+.cell-name{flex:none;font-size:11px;font-weight:800;line-height:1.2;text-align:center;color:#e7eeff;overflow-wrap:normal;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cell-pts{font-size:10px;font-weight:800;color:var(--mut)}
 .cell.done .cell-pts{color:var(--grn)}
 .cell-check{position:absolute;top:3px;right:4px;color:var(--grn);font-weight:900;font-size:12px}
@@ -105,6 +106,15 @@ h2{font-size:19px;margin:0 0 12px;font-weight:900} h4{margin:14px 0 6px}
 .cell.hot{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 10px rgba(245,197,66,.35)}
 .linewatch{font-size:12.5px;font-weight:800;color:var(--gold);margin:2px 0 8px}
 .hero-clocks{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:800;color:var(--mut);margin-top:3px}
+/* Day line + clocks live ON the banner photo now (Gavin's ask), as
+   dark pills over the top corners of the art. */
+.banner-box{position:relative;max-width:600px;margin:0 auto}
+.hero-overlay{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none;z-index:6}
+.hero-pill{background:rgba(5,8,15,.74);border:1px solid rgba(255,255,255,.22);color:#ffe9b0;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;white-space:nowrap}
+/* The Proof / Rules / This-is-me / Fun-log row rides inside the
+   sticky nav bar so it travels with you (Gavin's ask). */
+.tabs .hero-btns{flex-basis:100%;margin-top:8px;justify-content:space-between;width:100%;max-width:700px;margin-left:auto;margin-right:auto}
+@media (max-width:520px){ .hero-pill{font-size:10.5px;padding:3px 8px} .hero-overlay{top:6px;left:6px;right:6px} }
 .note-bar.since{background:#14331f;border-color:#2c6e43;color:#c9f2d4}
 .me-pick{max-width:170px;font:inherit;color:var(--ink)}
 .pfp-wrap.me .pfp{border-color:#f5c542 !important;box-shadow:0 0 0 2px #f5c542,0 0 12px rgba(245,197,66,.8)}
@@ -236,7 +246,6 @@ tr.me-row td{font-weight:800}
 
 /* map — HTML #map and map chrome */
 .map-el{height:520px;background:#0a1120;border-radius:12px;border:1px solid var(--line);overflow:hidden;z-index:0}
-.map-dim{filter:brightness(.64) saturate(.78) contrast(1.03)}
 .map-tools{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}
 .map-search{position:relative;flex:1;min-width:200px}
 .map-search input{width:100%;background:#0d1830;border:1.5px solid #2c3d63;border-radius:9px;color:#e8eefc;padding:6px 10px;font-weight:700;font-size:13px;min-height:40px}
@@ -282,7 +291,7 @@ tr.me-row td{font-weight:800}
 .leaflet-popup-content-wrapper{background:#0d1526;color:#e8ecf2;border-radius:10px}
 .leaflet-popup-tip{background:#0d1526}
 .leaflet-popup-close-button{color:#aab4c8 !important}
-@keyframes drift{from{margin-top:0}to{margin-top:-5px}}
+@keyframes drift{from{translate:0 0}to{translate:0 -5px}}
 
 /* proof + mine (shared bits) */
 .proof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:10px}
@@ -417,12 +426,17 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 /* Attack effects (weapons.js): tile hurt flash, particle canvas, screen flash. */
 .cell.hurt::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(255,255,255,.38) 0%,rgba(255,255,255,.12) 55%,rgba(255,255,255,0) 78%);border-radius:inherit;pointer-events:none;z-index:2;animation:hurtfade .22s ease-out}
 @keyframes hurtfade{0%{opacity:1}100%{opacity:0}}
-@keyframes hurtflash{0%{filter:brightness(1.3) saturate(.8) drop-shadow(0 5px 6px rgba(0,0,0,.55))}100%{filter:brightness(1) saturate(1) drop-shadow(0 5px 6px rgba(0,0,0,.55))}}
-@keyframes freezehold{0%,72%{filter:brightness(1.3) saturate(.5) hue-rotate(155deg) drop-shadow(0 0 9px rgba(140,205,255,.9))}100%{filter:brightness(1) saturate(1) hue-rotate(0deg) drop-shadow(0 5px 6px rgba(0,0,0,.55))}}
-.tgt-fig.frozen .tgt-img{animation:freezehold 2.4s ease-out}
+/* Sprite-shaped effects layer (.tgt-fx): the sprite's own alpha is the
+   stencil (CSS mask), so the hit flash and the freeze tint can only ever
+   cover the character's shape, never its rectangular box. No CSS filter
+   ever touches a sprite image: Safari paints filtered images as a pale
+   box while the filter animates. */
+.tgt-fx{position:absolute;inset:0;pointer-events:none;opacity:0;background:#fff;-webkit-mask-image:var(--sp);mask-image:var(--sp);-webkit-mask-size:contain;mask-size:contain;-webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;transition:opacity .15s ease;z-index:2}
+.tgt-fig.hurt .tgt-fx{animation:fxflash .22s ease-out}
+@keyframes fxflash{0%{opacity:.5}100%{opacity:0}}
+.tgt-fig.frozen .tgt-fx{opacity:1;background:linear-gradient(160deg,rgba(175,220,255,.55),rgba(110,180,255,.45))}
 .tgt-fig.frozen::before{content:'❄';position:absolute;top:-8px;right:-6px;font-size:17px;z-index:5;pointer-events:none}
-.cell.frozen{animation:freezehold 2.4s ease-out}
-@keyframes hurtflash-sm{0%{filter:brightness(1.18) saturate(.85)}100%{filter:brightness(1) saturate(1)}}
+.cell.frozen{box-shadow:inset 0 0 0 2px rgba(150,210,255,.9),inset 0 0 16px rgba(150,210,255,.45)}
 .fx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7}
 .fx-flash{position:fixed;inset:0;background:#f5c542;opacity:0;pointer-events:none;z-index:2500}
 
@@ -465,9 +479,7 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 .tgt-wrap{position:relative;pointer-events:none}
 .tgt-fig{pointer-events:auto;position:relative;display:block;padding:0;background:none;border:none;transform-origin:50% 100%;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .tgt-wob{display:block;width:100%;height:100%;transform-origin:50% 100%;will-change:transform}
-.tgt-img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;filter:drop-shadow(0 5px 6px rgba(0,0,0,.55))}
-.tgt-fig.hurt .tgt-img{animation:hurtflash .22s ease-out}
-.tgt-fig.hurt .osrs-title{animation:hurtflash-sm .22s ease-out}
+.tgt-img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .tgt-fig.dead{animation:dummyfall .5s ease-in forwards;pointer-events:none}
 .tgt-fig.spawn{animation:dummyspawn .45s ease-out}
 .tgt-hp{position:absolute;left:50%;top:-14px;transform:translateX(-50%);width:58px;height:8px;background:#c00000;border:1px solid #000;opacity:0;transition:opacity .3s;pointer-events:none;z-index:8}
@@ -496,7 +508,7 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 /* GE spam background layer: yellow chat phrases + item sprites drifting
    over the meme collage, under all content. */
 .bgspam{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100vw;z-index:-1;pointer-events:none;overflow:hidden;opacity:.5}
-.floater{position:absolute;animation:wander var(--dur,40s) ease-in-out var(--del,0s) infinite alternate;will-change:transform}
+.floater{position:absolute;animation:wander var(--dur,40s) ease-in-out var(--del,0s) infinite alternate}
 @keyframes wander{0%{transform:translate(0,0) rotate(var(--r0,0deg))}33%{transform:translate(var(--x1),var(--y1)) rotate(var(--r1,3deg))}66%{transform:translate(var(--x2),var(--y2)) rotate(var(--r2,-3deg))}100%{transform:translate(var(--x3),var(--y3)) rotate(var(--r0,0deg))}}
 @media (prefers-reduced-motion: reduce){.floater{animation:none !important}}
 .spam-phrase{display:inline-block;font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:15px;color:#ffff00;text-shadow:1px 1px 0 #000;white-space:nowrap}
@@ -550,10 +562,237 @@ footer{margin-top:38px;text-align:center;color:var(--mut);font-weight:800}
 
 /* Background line scrollers (a few phrases still scroll like trade chat) */
 .spam-lane{position:absolute;left:0;width:100%;overflow:hidden}
-.spam-track{display:flex;align-items:center;gap:3.2rem;width:max-content;padding-right:3.2rem;animation:spamdrift linear infinite;will-change:transform}
+.spam-track{display:flex;align-items:center;gap:3.2rem;width:max-content;padding-right:3.2rem;animation:spamdrift linear infinite}
 .spam-track.rev{animation-direction:reverse}
 @keyframes spamdrift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 
 /* Voidwaker spec: a lightning bolt strikes the target (weapons.js) */
 .tgt-fig.zapped::after,.cell.zapped::after{content:'⚡';position:absolute;left:50%;top:38%;font-size:46px;line-height:1;z-index:6;pointer-events:none;filter:drop-shadow(0 0 10px rgba(140,190,255,.95)) drop-shadow(0 0 26px rgba(90,140,255,.6));animation:zapstrike .5s ease-out forwards}
 @keyframes zapstrike{0%{opacity:0;transform:translate(-50%,-50%) scale(1.9) rotate(-10deg)}18%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(3deg)}55%{opacity:1;transform:translate(-50%,-50%) scale(1.06) rotate(0deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.02)}}
+
+/* --- Batch: stats bar, level-up, dock, pets, events, roster --- */
+body{overflow-x:clip}
+.statsbar-wrap{position:relative}
+/* The stats bar wears the in-game skills panel: grey stone cells, the
+   skill icon, and the level twice in yellow either side of the diagonal
+   slash, over a black Total level strip. */
+.statsbar{display:block;background:#26221c;border:3px solid #171410;outline:2px solid #5c5546;border-radius:6px;box-shadow:0 8px 26px rgba(0,0,0,.55);padding:8px;max-width:660px}
+.os-cells{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.stat-chip{background:linear-gradient(#5d574c,#4c463c);border:2px solid #241f19;border-radius:3px;padding:7px 10px 10px;position:relative;display:flex;align-items:center;gap:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.stat-ic{width:30px;height:30px;image-rendering:pixelated}
+.os-nums{position:relative;width:46px;height:42px;margin-left:auto;flex:none}
+.os-cur{position:absolute;top:-3px;left:2px;color:#ffe600;font-size:19px;font-weight:900;text-shadow:1px 1px 0 #000}
+.os-tot{position:absolute;bottom:-3px;right:2px;color:#ffe600;font-size:19px;font-weight:900;text-shadow:1px 1px 0 #000}
+.os-slash{position:absolute;left:22px;top:5px;width:3px;height:32px;background:#262019;border-radius:2px;transform:rotate(32deg)}
+.stat-chip .spec-track{position:absolute;left:6px;right:6px;bottom:3px;width:auto;height:3px;border-radius:2px;background:#14100c;overflow:hidden}
+.stat-chip .spec-track i{display:block;height:100%;background:var(--gold);transition:width .25s}
+.os-total{background:#000;color:#ffe600;text-align:center;font-weight:900;font-size:15px;padding:5px 0 6px;margin-top:6px;border:2px solid #241f19;text-shadow:1px 1px 0 #000}
+@media(max-width:520px){.stat-ic{width:24px;height:24px}.os-nums{width:38px;height:36px}.os-cur,.os-tot{font-size:16px}.os-slash{left:18px;height:27px}.stat-chip{padding:5px 6px 9px;gap:5px}}
+.lvl-box{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:#101a30;border:2px solid #f5c542;border-radius:12px;padding:10px 16px;box-shadow:0 12px 34px rgba(0,0,0,.65);z-index:960;min-width:290px;animation:lvlboxin .3s ease-out}
+.lvl-box b{display:block;font-size:14.5px;color:#ffe9a8}
+.lvl-box span{display:block;font-size:13px;color:var(--ink);margin-top:2px}
+.lvl-box-ic{width:36px;height:36px;image-rendering:pixelated}
+@keyframes lvlboxin{0%{opacity:0;transform:translateX(-50%) translateY(8px) scale(.94)}100%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+.lvl-plus{position:absolute;left:50%;top:-8px;transform:translateX(-50%);color:#f5c542;font-weight:900;font-size:16px;text-shadow:0 1px 3px #000,0 0 8px rgba(245,197,66,.6);animation:lvlrise 1.7s ease-out forwards;pointer-events:none;z-index:6}
+@keyframes lvlrise{0%{opacity:0;transform:translate(-50%,8px) scale(.7)}18%{opacity:1}100%{opacity:0;transform:translate(-50%,-36px) scale(1.15)}}
+.lvl-fireworks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3000}
+.place-badge{display:inline-flex;align-items:center;font-weight:900;font-size:13px;border:1.5px solid;border-radius:8px;padding:3px 8px;background:#0d1526;white-space:nowrap}
+.roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px}
+.roster-p{background:#141f38;border:1px solid var(--line);border-radius:9px;padding:7px 10px;min-height:0}
+.sound-dock{position:fixed;right:14px;bottom:14px;z-index:1200;display:flex;align-items:center;gap:8px;background:rgba(10,15,26,.94);border:1px solid #2a3a5f;border-radius:999px;padding:7px 10px;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+.dock-btn{background:#16223d;border:1px solid #26355a;color:var(--ink);border-radius:999px;width:38px;height:38px;font-size:17px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.dock-btn.off{opacity:.45;filter:grayscale(1)}
+.dock-vol{width:92px;accent-color:#f5c542;cursor:pointer}
+.pet-follower img{width:42px;height:42px;object-fit:contain;image-rendering:pixelated;display:block}
+.clog-pop{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:1300;width:min(350px,92vw);background:#3a332c;border:3px solid #1f1a16;outline:2px solid #5c5148;border-radius:3px;box-shadow:0 14px 40px rgba(0,0,0,.7);padding:13px 18px 15px;text-align:center;animation:lvlboxin2 .3s ease-out}
+@keyframes lvlboxin2{0%{opacity:0;transform:translateX(-50%) translateY(10px)}100%{opacity:1;transform:translateX(-50%) translateY(0)}}
+.clog-head{color:#ff981f;font-weight:900;font-size:21px;text-shadow:1px 1px 0 #000}
+.clog-body{padding-top:9px}
+.clog-body b{display:block;color:#ff981f;font-size:15px;text-shadow:1px 1px 0 #000}
+.clog-body span{display:block;color:#fff;font-size:18px;font-weight:800;margin-top:4px;text-shadow:1px 1px 0 #000}
+.rand-event2{position:fixed;left:14px;bottom:14px;z-index:940;display:flex;flex-direction:column;align-items:center;gap:7px}
+.re-bubble{background:#0d1526;border:1px solid #2a3a5f;color:#ffd75e;font-weight:800;font-size:13px;line-height:1.35;padding:8px 12px;border-radius:12px;max-width:235px;text-align:center;box-shadow:0 8px 22px rgba(0,0,0,.5)}
+.tgt-fig-rev{width:84px;height:126px}
+.dock-btn.dock-wide{width:auto;padding:0 13px;gap:6px;font-size:13px;font-weight:800;white-space:nowrap}
+
+/* Freeze tints the sprite itself (the sprites are true-alpha PNGs
+   now, so the tint follows the character's shape, no box). The
+   banner is excluded in weapons.js. Cells get an ice rim instead. */
+/* The level-up box wears the in-game chatbox look: parchment, dark
+   text, and the blue continue line. */
+.lvl-box{background:#d8c9a3;border:2px solid #6b5b3e;outline:1px solid #3a2f1c;border-radius:2px;box-shadow:0 10px 30px rgba(0,0,0,.6);cursor:pointer;font-family:Georgia,'Times New Roman',serif;padding:12px 18px}
+.lvl-box b{color:#0000ff;font-weight:400;font-size:15.5px}
+.lvl-box span{color:#000;font-size:14.5px;margin-top:3px}
+.lvl-box .lvl-cont{color:#0000ff;font-size:14.5px;margin-top:5px}
+.lvl-box-ic{width:46px;height:46px}
+/* Random events spawn anywhere now; position comes from inline style. */
+.rand-event2{left:auto;bottom:auto}
+
+/* Phone-size board cells: the icon shrinks to a smudge at ~44px, so
+   it steps aside and the name gets the whole cell (icon still shows
+   on bigger boards and in the tile popup). */
+@media (max-width:520px){
+  .cell .ticon{display:none}
+  .cell-check{font-size:10px;top:1px;right:2px}
+}
+
+/* Alive map: boss sprites stand up-left of their tile pin when you
+   zoom in; a boss being fought flinches and takes hitsplats. People
+   act on their tile: whip swings for fighters, the right tool for
+   skillers, a busy bob for the rest. */
+.map-boss{width:64px;height:64px;transform:translate(-44px,-58px);pointer-events:none}
+.boss-in{position:relative;width:100%;height:100%;animation:bossbob 3.2s ease-in-out infinite alternate}
+.boss-in>img:first-child{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
+.map-boss.fighting .boss-in{animation:bossflinch .85s ease-in-out infinite}
+.boss-splat{position:absolute;width:24px;height:24px;object-fit:contain;opacity:0;pointer-events:none;z-index:3}
+.boss-splat.s1{left:4px;top:6px}
+.boss-splat.s2{right:2px;top:22px;width:27px;height:27px}
+.map-boss.fighting .boss-splat{animation:splatpop 1.7s ease-out infinite}
+.map-boss.fighting .boss-splat.s2{animation-delay:.85s}
+@keyframes bossbob{from{transform:translateY(0) rotate(-1deg)}to{transform:translateY(-3px) rotate(1.2deg)}}
+@keyframes bossflinch{0%,100%{transform:translateX(0)}30%{transform:translateX(2.5px) rotate(.8deg)}60%{transform:translateX(-2px)}}
+@keyframes splatpop{0%{opacity:0;transform:scale(.4)}18%{opacity:1;transform:scale(1.15)}45%{opacity:1}70%,100%{opacity:0;transform:scale(1) translateY(-5px)}}
+.pfp-act{position:absolute;right:-14px;top:-10px;width:23px;height:23px;z-index:4;pointer-events:none}
+.pfp-act img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65))}
+.pfp-act.act-fight img{transform-origin:20% 85%;animation:wpnswing .85s ease-in-out infinite}
+.pfp-act.act-tool img{transform-origin:50% 85%;animation:toolswing 1.5s ease-in-out infinite}
+@keyframes wpnswing{0%,100%{transform:rotate(18deg)}45%{transform:rotate(-38deg) translate(-2px,1px)}}
+@keyframes toolswing{0%,100%{transform:rotate(24deg)}50%{transform:rotate(-26deg)}}
+.pfp-wrap.fighting .pfp>img{animation:pfplunge .85s ease-in-out infinite}
+.pfp-wrap.working .pfp>img{animation:pfpbob 1.6s ease-in-out infinite}
+@keyframes pfplunge{0%,100%{transform:translate(0,0)}45%{transform:translate(2.5px,-2.5px) scale(1.07)}}
+@keyframes pfpbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+@media (prefers-reduced-motion: reduce){
+  .boss-in,.map-boss.fighting .boss-in,.map-boss.fighting .boss-splat,.pfp-act img,.pfp-wrap.fighting .pfp>img,.pfp-wrap.working .pfp>img{animation:none !important}
+}
+
+/* The Moons of Peril share one map spot: the three moon bosses fade
+   through each other on a slow cycle. */
+.map-boss .moons { position: relative; display: block; width: 40px; height: 58px; }
+.map-boss .moons img { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); max-height: 58px; max-width: 44px; opacity: 0; animation: moonfade 6.6s linear infinite; }
+.map-boss .moons img.m2 { animation-delay: -2.2s; }
+.map-boss .moons img.m3 { animation-delay: -4.4s; }
+@keyframes moonfade { 0% { opacity: 1; } 30% { opacity: 1; } 36% { opacity: 0; } 94% { opacity: 0; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .map-boss .moons img { animation: none; } .map-boss .moons img.m1 { opacity: 1; } }
+
+/* Header NPC idles: every target breathes/shifts in place like an
+   in-game idle, each on its own timing so they never sync up. The
+   guard's old crab dance is retired as an idle (too fast to read as
+   standing around). */
+@keyframes guardidle{0%,100%{transform:translateX(0) rotate(0deg)}30%{transform:translateX(-2px) rotate(-1deg)}55%{transform:translateX(0) translateY(1px) rotate(0deg)}80%{transform:translateX(2px) rotate(1deg)}}
+.anim-guard{animation:guardidle 3.4s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes manidle{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(2px) rotate(.6deg)}}
+.anim-man{animation:manidle 2.9s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes gobidle{0%,52%,100%{transform:translateX(0) rotate(0deg)}58%{transform:translateX(-3px) rotate(-2deg)}64%{transform:translateX(2px) rotate(1.5deg)}70%{transform:translateX(0) translateY(1px) rotate(0deg)}}
+.anim-goblin{animation:gobidle 4.6s ease-in-out infinite;transform-origin:50% 100%}
+@media (prefers-reduced-motion: reduce){.anim-guard,.anim-man,.anim-goblin,.anim-cow{animation:none}}
+
+/* Pop-up cities: miniature island icons of the real towns. They lie
+   off the map until you zoom in, then spring upright like a pop-up
+   book page opening, with a soft shadow spreading under the island. */
+.map-city{position:relative;width:110px}
+.map-city img{width:110px;display:block;transform-origin:50% 100%;animation:citypop .55s cubic-bezier(.25,1.5,.4,1) both;filter:drop-shadow(0 5px 7px rgba(0,0,0,.4))}
+@keyframes citypop{0%{transform:scaleY(.05) scaleX(.7);opacity:.25}55%{transform:scaleY(1.07) scaleX(1.02);opacity:1}75%{transform:scaleY(.97)}100%{transform:scaleY(1) scaleX(1)}}
+.map-city::after{content:'';position:absolute;left:50%;bottom:-3px;width:76px;height:13px;transform:translateX(-50%);background:radial-gradient(ellipse at center,rgba(0,0,0,.5),transparent 70%);animation:cityshadow .55s ease-out both}
+@keyframes cityshadow{from{transform:translateX(-50%) scaleX(.35);opacity:.15}to{transform:translateX(-50%) scaleX(1);opacity:1}}
+@media (prefers-reduced-motion: reduce){.map-city img,.map-city::after{animation:none}}
+
+/* Blue demo skin (open the site with #blue): one blue
+   family, flat panels, thin borders, Outfit, airy spacing. Demo only;
+   the default skin is untouched. */
+body.blue-theme{--bg:#01112b;--card:#021f45;--card2:#042e5c;--line:#053e73;--hair:rgba(5,62,115,.45);--ink:#dff0f5;--txt:#dff0f5;--mut:#85bfd6;--mut2:#3e8fb8;--acc:#3e8fb8;--acc2:#85bfd6;--gold:#fbbf24;--tile:#042e5c;--tileline:#053e73;font-family:"Outfit","Segoe UI",system-ui,sans-serif}
+body.blue-theme .page{max-width:1280px}
+/* Gavin's ruling (Nov 16): the meme collage background STAYS, even in
+   the demo skin. The spam layer stays as it is on the live site too. */
+body.blue-theme h2{font-weight:700}
+body.blue-theme .note-bar,body.blue-theme .tcard,body.blue-theme .proof-card,body.blue-theme .chase-card,body.blue-theme .logcard,body.blue-theme .board,body.blue-theme .statsbar{border-radius:10px;box-shadow:none}
+body.blue-theme .tabs{background:rgba(1,17,43,.75);border-bottom:1px solid rgba(5,62,115,.5)}
+body.blue-theme .pill,body.blue-theme .btn{border-radius:9px}
+body.blue-theme .hero-banner{border-radius:10px;border-color:rgba(5,62,115,.65)}
+
+/* Leaflet's own stylesheet forces marker-pane images to width:auto —
+   it outranks the plain class rules above, so the map's city and boss
+   images rendered at natural size. These scoped rules take the size
+   back. */
+.leaflet-container .map-city img{width:110px !important}
+.leaflet-container .boss-in>img{max-width:64px !important;max-height:58px !important}
+.leaflet-container .boss-in .moons img{max-width:44px !important;max-height:58px !important}
+
+/* Most Chased parity with the old tracker: KPI chips, big total,
+   stacked share bar, per-team counts, dimmed zero tiles. */
+.kpi-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.kpi-chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;color:var(--mut)}
+.kpi-chip b{color:var(--ink)}
+.chase-card.zero{opacity:.45}
+.tc-big{font-size:20px;font-weight:900}
+.tc-unit{font-size:12px;color:var(--mut);font-weight:700}
+.tc-teams{display:flex;gap:12px;font-weight:800;font-size:13px}
+.chase-bar{display:flex}
+.chase-bar i{display:block;height:100%}
+.boss-tbl{max-width:520px}
+.boss-tbl td:nth-child(2),.boss-tbl td:nth-child(3),.boss-tbl th:nth-child(2),.boss-tbl th:nth-child(3){text-align:right}
+.boss-total{font-weight:800;border-top:2px solid var(--line)}
+.choco-scene{display:flex;flex-direction:column;align-items:center;gap:2px}
+.choco-pair{display:flex;align-items:flex-end;gap:8px}
+.tgt-fig-choco{width:58px;height:82px}
+.tgt-fig-choco .tgt-wob{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+.tgt-img.choco-av{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)}
+.choco-name{display:block;text-align:center;font-size:11px;font-weight:800;color:var(--ink);white-space:nowrap}
+.tgt-fig-mk{width:66px;height:auto}
+.tgt-fig-mk .tgt-wob{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+.tgt-img.mk-img{width:62px;height:auto;animation:mkFlinch 1.7s ease-in-out infinite}
+.choco-kc{font-size:11.5px;color:var(--mut);text-align:center;white-space:nowrap}
+@keyframes chocoLunge{0%,100%{transform:translateX(0)}18%{transform:translateX(8px) rotate(3deg)}36%{transform:translateX(0)}}
+.anim-choco{animation:chocoLunge 1.7s ease-in-out infinite}
+@keyframes mkFlinch{0%,22%,100%{transform:translateX(0)}30%{transform:translateX(5px)}44%{transform:translateX(0)}}
+.clog-sub{color:#e8dcc8;font-size:13px;margin-top:7px;text-shadow:1px 1px 0 #000}
+@media (prefers-reduced-motion: reduce){.anim-choco,.mk-img{animation:none}}
+
+/* Performance mode (body.perf): the meme collage stays, pinned static
+   as one screen-size fixed layer; the spam layer is gone; every
+   animation is off and every held compositor layer is released. The
+   weapon follower and pet unmount in App, and playSfx checks the
+   class, so cursor and sound are normal too. */
+body.perf .bgspam{display:none}
+body.perf .bg-collage{position:fixed;top:0;bottom:auto;height:100vh;height:100dvh}
+body.perf *,body.perf *::before,body.perf *::after{animation:none!important;will-change:auto!important}
+.skcard{margin-top:14px}
+.skrow{display:flex;align-items:center;gap:10px;margin:7px 0}
+.skname{width:180px;font-weight:600;font-size:14px}
+.skstack{flex:1;display:flex;height:20px;border-radius:5px;overflow:hidden;background:var(--card2)}
+.skstack span{display:block;height:100%}
+.skval{width:110px;text-align:right;font-weight:700;font-size:14px}
+.sklegend{margin:10px 0 0;font-size:12.5px;color:var(--mut)}
+.sklegend span{margin-right:12px}
+.sklegend i,.skskill i,.skchamp i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.skblock{margin:10px 0}
+.skskill{font-weight:700;font-size:14.5px;margin-bottom:3px}
+.skteam{display:flex;align-items:center;gap:8px;margin:2px 0 2px 16px}
+.sktname{width:86px;font-size:12.5px;font-weight:700}
+.skbar{flex:1;height:11px;background:var(--card2);border-radius:4px;overflow:hidden}
+.skbar span{display:block;height:100%}
+.sktval{width:96px;font-size:12.5px;text-align:right;color:var(--mut)}
+.skchamp{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.skchamp:last-child{border-bottom:none}
+.skcskill{width:110px;font-weight:700}
+.skcname{flex:1;font-weight:600}
+.skcval{font-weight:700}
+@media (max-width:640px){.skname{width:118px;font-size:12.5px}.skval{width:86px;font-size:12.5px}.skcskill{width:92px}}
+.skcboss{width:250px;font-weight:700}
+@media (max-width:640px){.skcboss{width:138px;font-size:12.5px}}
+
+.pick-group{margin:6px 0 10px}
+.pick-team{font-weight:900;font-size:13px;margin:4px 0 6px}
+.pick-grid{display:flex;flex-wrap:wrap;gap:8px}
+.pick-face{background:none;border:none;padding:0;width:52px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+.pick-face img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--line)}
+.pick-face span{font-size:9.5px;color:var(--mut);max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-face.on img{border-color:var(--gold);transform:scale(1.12)}
+.pick-face.on span{color:var(--gold);font-weight:900}
+.prof-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.prof-arrow{background:var(--card2);border:1px solid var(--line);color:var(--ink);border-radius:50%;width:40px;height:40px;font-size:22px;line-height:1;cursor:pointer}
+
+/* No text selection anywhere on the page (double-clicks while attacking
+   kept highlighting text); search inputs stay selectable. */
+body{user-select:none;-webkit-user-select:none}
+input,textarea{user-select:text;-webkit-user-select:text}
