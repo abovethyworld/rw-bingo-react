@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { TILES, TEAMS, MAP_POS, DROP_GOALS } from './config.js';
-import { asset, compact, fmt, fmtDay, fmtTime, pointsFor, tileProgress } from './lib.js';
+import { asset, compact, fmt, fmtDay, fmtTime, pointsFor, thumbFallback, thumbOf, tileProgress } from './lib.js';
 import { TileIcon, ShotImg } from './components.jsx';
 import { useMe } from './me.js';
 import { SEA_LEGS } from './sealegs.js';
@@ -83,6 +83,24 @@ function slotPx(k) {
   const a = ((n % 24) / 24) * Math.PI * 2;
   return [Math.round(Math.cos(a) * 145), Math.round(Math.sin(a) * 145)];
 }
+/* Alive map: every boss tile carries its real boss sprite (public/
+   mapboss/, remapped to true board tiles), shown when zoomed in.
+   People standing on a tile act on it: fight = whip swings + the boss
+   flinches with hitsplats; tool = the right tool swings; work = a
+   busy bob. Tile 16 (Zenyte) and 22 (Moons) have no sprite: the
+   dragonstone sits on 20 where it belongs, and no Moons sprite was
+   fetched, so 22 fights a boss you can't see rather than a wrong one. */
+const PUB = (p) => import.meta.env.BASE_URL + p;
+const CITIES = [['lumbridge', 3222, 3218], ['varrock', 3210, 3422], ['falador', 2964, 3378], ['al-kharid', 3293, 3163], ['draynor', 3092, 3243], ['port-sarim', 3030, 3216], ['catherby', 2820, 3435], ['seers', 2705, 3395], ['ardougne', 2662, 3307], ['yanille', 2606, 3093], ['canifis', 3496, 3488], ['gnome-stronghold', 2435, 3410]];
+const BOSS_TILES = [0, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48];
+const BOSS_SET = new Set(BOSS_TILES);
+const FIGHT_IMG = 'cursor-abyssal-whip.png';
+const TILE_ACT = {
+  0: 'fight', 7: 'fight', 8: 'fight', 9: 'fight', 14: 'fight', 15: 'fight', 21: 'fight', 22: 'fight', 23: 'fight', 24: 'fight', 25: 'fight', 26: 'fight', 28: 'fight', 29: 'fight', 30: 'fight', 31: 'fight', 33: 'fight', 34: 'fight', 35: 'fight', 36: 'fight', 37: 'fight', 38: 'fight', 39: 'fight', 40: 'fight', 41: 'fight', 42: 'fight', 43: 'fight', 44: 'fight', 45: 'fight', 46: 'fight', 47: 'fight', 48: 'fight',
+  10: 'tool-pickaxe', 16: 'fight', 12: 'tool-harpoon', 3: 'tool-rod', 11: 'tool-rod', 6: 'tool-net', 17: 'tool-net', 2: 'tool-chisel', 20: 'tool-chisel',
+  1: 'work', 4: 'tool-lantern', 5: 'work', 13: 'work', 18: 'work', 19: 'work', 27: 'work', 32: 'tool-lantern',
+};
+
 export function MapView({ d, onTile, cutoff, onPerson }) {
   const ref = useRef(null);
   const mapRef = useRef(null);
@@ -90,6 +108,9 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
   const stackRef = useRef(null);
   const trailRef = useRef(null);
   const beamRef = useRef(null);
+  const bossRef = useRef(null);
+  const cityRef = useRef(null);
+  const bossMk = useRef({});
   const [follow, setFollow] = useState(null);
   const [spectate, setSpectate] = useState(false);
   const me = useMe();
@@ -117,7 +138,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       projection: L.extend({}, L.Projection.LonLat, { bounds: L.bounds([0, 0], [12800, 12800]) }),
     });
     const map = L.map(ref.current, { crs: WikiCRS, minZoom: -2, maxZoom: 5, zoomSnap: 0.25, maxBounds: [[0, 0], [12800, 12800]], maxBoundsViscosity: 0.5 });
-    L.imageOverlay(asset('assets/gielinor-sailing.jpg'), [[8640, 1024], [10688, 3968]], { className: 'map-dim', attribution: 'Map © OSRS Wiki contributors' }).addTo(map);
+    L.imageOverlay(PUB('map-dim.jpg'), [[8640, 1024], [10688, 3968]], { attribution: 'Map © OSRS Wiki contributors' }).addTo(map);
     map.setView([9664, 2496], -1);
     TILES.forEach((t, i) => {
       const p = MAP_POS[i]; if (!p) return;
@@ -125,11 +146,38 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const mk = L.marker(latLng(p[0], p[1]), { icon, title: t.t }).addTo(map);
       mk.on('click', () => onTile(i));
     });
+    bossRef.current = L.layerGroup();
+    bossMk.current = {};
+    BOSS_TILES.forEach((i) => {
+      const p = MAP_POS[i]; if (!p) return;
+      const inner = i === 22
+        ? `<span class="moons"><img class="m1" src="${PUB('mapboss/boss-22a.png')}" alt=""><img class="m2" src="${PUB('mapboss/boss-22b.png')}" alt=""><img class="m3" src="${PUB('mapboss/boss-22c.png')}" alt=""></span>`
+        : `<img src="${PUB('mapboss/boss-' + i + '.png')}" alt="">`;
+      const icon = L.divIcon({ className: 'map-boss-wrap', iconSize: [64, 64], iconAnchor: [32, 32], html: `<div class="map-boss"><div class="boss-in">${inner}<img class="boss-splat s1" src="${PUB('splat-dmg.png')}" alt=""><img class="boss-splat s2" src="${PUB('splat-max.png')}" alt=""></div></div>` });
+      const mk = L.marker(latLng(p[0], p[1]), { icon, interactive: false, zIndexOffset: 500 });
+      bossMk.current[i] = mk;
+      mk.addTo(bossRef.current);
+    });
+    cityRef.current = L.layerGroup();
+    CITIES.forEach(([slug, cx, cy]) => {
+      const icon = L.divIcon({ className: 'map-city-wrap', iconSize: [110, 80], iconAnchor: [55, 74], html: `<div class="map-city"><img src="${PUB('cities/' + slug + '.png')}" alt=""></div>` });
+      L.marker(latLng(cx, cy), { icon, interactive: false, zIndexOffset: 250 }).addTo(cityRef.current);
+    });
     beamRef.current = L.layerGroup().addTo(map);
     trailRef.current = L.layerGroup().addTo(map);
     peopleRef.current = L.layerGroup().addTo(map);
     stackRef.current = L.layerGroup().addTo(map);
-    map.on('zoomend', () => setZoom(map.getZoom()));
+    map.on('zoomend', () => {
+      setZoom(map.getZoom());
+      if (bossRef.current) {
+        if (map.getZoom() >= 0.25 && !map.hasLayer(bossRef.current)) bossRef.current.addTo(map);
+        if (map.getZoom() < 0.25 && map.hasLayer(bossRef.current)) map.removeLayer(bossRef.current);
+      }
+      if (cityRef.current) {
+        if (map.getZoom() >= -0.5 && !map.hasLayer(cityRef.current)) cityRef.current.addTo(map);
+        if (map.getZoom() < -0.5 && map.hasLayer(cityRef.current)) map.removeLayer(cityRef.current);
+      }
+    });
     setZoom(map.getZoom());
     mapRef.current = map;
     return () => { map.remove(); mapRef.current = null; };
@@ -181,6 +229,13 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
     const mks = layer._mk || (layer._mk = new Map());
     const seen = new Set();
     const movers = [];
+    if (bossMk.current) {
+      const occ = new Set(placed.filter((x) => BOSS_SET.has(x.tile)).map((x) => x.tile));
+      Object.entries(bossMk.current).forEach(([ti, mk]) => {
+        const el = mk.getElement();
+        if (el) { const b = el.querySelector('.map-boss'); if (b) b.classList.toggle('fighting', occ.has(+ti)); }
+      });
+    }
     placed.forEach(({ p, i, tile, k }) => {
       if (stacked && counts[tile] >= 4 && k >= 3) return;
       seen.add(i);
@@ -189,10 +244,13 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
       const pt = map.project(latLng(base[0], base[1]), map.getZoom());
       const ll = map.unproject([pt.x + off[0], pt.y + off[1]], map.getZoom());
       const cheer = cheers[i] && cheers[i].until > Date.now() ? cheers[i] : null;
-      const iconKey = (showBubble.has(i) ? 'b' : '') + '|' + (focus === i ? 'f' : '') + '|' + (p.n === me ? 'me' : '') + '|' + (cheer ? 'lvl' + cheer.skill : '') + '|' + p.av + '|' + p.tm;
+      const act = TILE_ACT[tile] || '';
+      const actImg = act === 'fight' ? FIGHT_IMG : act.startsWith('tool-') ? 'mapboss/' + act + '.png' : '';
+      const actHtml = actImg ? `<span class="pfp-act act-${act === 'fight' ? 'fight' : 'tool'}"><img src="${PUB(actImg)}" alt=""></span>` : '';
+      const iconKey = (showBubble.has(i) ? 'b' : '') + '|' + (focus === i ? 'f' : '') + '|' + (p.n === me ? 'me' : '') + '|' + (cheer ? 'lvl' + cheer.skill : '') + '|' + p.av + '|' + p.tm + '|' + act;
       const makeIcon = () => L.divIcon({
-        className: 'pfp-wrap' + (focus === i ? ' focus' : '') + (p.n === me ? ' me' : '') + (cheer ? ' lvl' : ''), iconSize: [40, 40], iconAnchor: [20, 20],
-        html: `<div class="pfp" style="border-color:${TEAMS[p.tm].color}"><img src="${p.av}" alt="">${cheer ? `<span class="pfp-bubble show lvl">🎆 Advanced a ${cheer.skill} level!</span>` : showBubble.has(i) && p.b ? `<span class="pfp-bubble show">${p.b}</span>` : ''}</div>`,
+        className: 'pfp-wrap' + (focus === i ? ' focus' : '') + (p.n === me ? ' me' : '') + (cheer ? ' lvl' : '') + (act === 'fight' ? ' fighting' : act ? ' working' : ''), iconSize: [40, 40], iconAnchor: [20, 20],
+        html: `<div class="pfp" style="border-color:${TEAMS[p.tm].color}"><img src="${p.av}" alt="">${actHtml}${cheer ? `<span class="pfp-bubble show lvl">🎆 Advanced a ${cheer.skill} level!</span>` : showBubble.has(i) && p.b ? `<span class="pfp-bubble show">${p.b}</span>` : ''}</div>`,
       });
       const boatIcon = L.divIcon({ className: 'boat-wrap', iconSize: [34, 34], iconAnchor: [17, 17], html: '<div class="boat">⛵</div>' });
       const rec = mks.get(i);
@@ -358,7 +416,7 @@ export function MapView({ d, onTile, cutoff, onPerson }) {
             const gy = 4160 - ((e.clientY - r.top) / r.height) * 2048;
             const map = mapRef.current; if (map) map.flyTo(latLng(gx, gy), Math.max(map.getZoom(), 0), { duration: 1 });
           }}>
-            <img src={asset('assets/gielinor-sailing.jpg')} alt="" />
+            <img src={PUB('map-mini.jpg')} alt="" />
             {TILES.map((t, i) => MAP_POS[i] ? <span key={'mt' + i} className="mm-tile" style={{ left: ((MAP_POS[i][0] - 1024) / 2944 * 100) + '%', top: ((4160 - MAP_POS[i][1]) / 2048 * 100) + '%' }} /> : null)}
             {d.PEOPLE.map((p, i) => {
               let t = personTile(p);
@@ -457,7 +515,7 @@ export function ProofView({ d, doneSets, onPlayer }) {
                   {entries.length === 0 && <p className="noshot">No proof logged yet.</p>}
                   {entries.map((e, i) => (
                     <div key={i} className="proof-entry">
-                      {e.img ? <img className="shot-thumb lg" src={asset(e.img)} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(e.img) }))} /> : <span className="noshot-badge">no photo</span>}
+                      {e.img ? <img className="shot-thumb lg" src={thumbOf(e.img)} data-full={asset(e.img)} onError={thumbFallback} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(e.img) }))} /> : <span className="noshot-badge">no photo</span>}
                       <span><button className="linklike" onClick={() => onPlayer(e.name)}>{e.name}</button> — {e.item}{e.n > 1 ? ' ×' + e.n : ''}<br /><span className="mut small">{e.t ? fmtTime(e.t, true) : ''}</span></span>
                     </div>
                   ))}

@@ -38,7 +38,7 @@ export function useTrackerData() {
       }
     };
     load();
-    const id = setInterval(load, 2 * 60 * 1000);
+    const id = setInterval(() => { if (!document.hidden) load(); }, 2 * 60 * 1000);
     return () => { dead = true; clearInterval(id); };
   }, []);
 

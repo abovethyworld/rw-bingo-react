@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TILES, TEAMS, WIKI, DROP_GOALS, tileDesc } from './config.js';
-import { asset, fmt, fmtTime, teamStats, tileProgress, whoGot } from './lib.js';
+import { TILES, SHORT, TEAMS, WIKI, DROP_GOALS, tileDesc } from './config.js';
+import { asset, fmt, fmtTime, teamStats, thumbFallback, thumbOf, tileProgress, whoGot } from './lib.js';
 import { spawnAttack } from './weapons.js';
 
 export function useCountUp(value, ms = 900) {
@@ -27,20 +27,19 @@ export function TileIcon({ idx, size = 26 }) {
   return <img className="ticon" style={{ width: size, height: size }} src={src} alt="" loading="lazy" onError={() => setErr(true)} />;
 }
 
-export function Board({ doneSet, onTile, flashTiles, hotTiles, raceTiles }) {
+export function Board({ doneSet, onTile, flashTiles }) {
   return (
     <div className="board" role="grid" aria-label="Bingo board">
       {TILES.map((t, i) => {
         const done = doneSet.has(i);
         return (
           <button key={i} type="button" role="gridcell" aria-label={`${t.t}${done ? ' — done' : ''}`}
-            className={'cell' + (done ? ' done' : '') + (flashTiles && flashTiles.has(i) ? ' flash' : '') + (hotTiles && hotTiles.has(i) ? ' hot' : '')}
+            className={'cell' + (done ? ' done' : '') + (flashTiles && flashTiles.has(i) ? ' flash' : '')}
             onClick={(e) => { spawnAttack(e.currentTarget.parentElement, e.currentTarget); onTile(i); }}>
             <TileIcon idx={i} size={24} />
-            <span className="cell-name">{t.t}</span>
-            <span className="cell-pts">{t.p} pts</span>
+            <span className="cell-name">{SHORT[i] || t.t}</span>
             {done && <span className="cell-check" aria-hidden="true">✓</span>}
-            {!done && raceTiles && raceTiles.has(i) && <span className="cell-race" aria-hidden="true">🔥</span>}
+
           </button>
         );
       })}
@@ -57,23 +56,17 @@ const LINES = (() => {
   return L;
 })();
 
-export function TeamBoardCard({ d, ti, doneSet, onTile, ehbTotal, flashTiles }) {
+export function TeamBoardCard({ d, ti, doneSet, onTile, ehbTotal, flashTiles, place }) {
   const tm = TEAMS[ti];
   const s = teamStats(doneSet);
   const pts = useCountUp(s.pts);
   const near = LINES.map((L) => ({ name: L.name, missing: L.tiles.filter((t) => !doneSet.has(t)) }))
     .filter((L) => L.missing.length >= 1 && L.missing.length <= 2)
     .sort((a, b) => a.missing.length - b.missing.length);
-  const hotTiles = new Set(near.flatMap((L) => L.missing));
-  const raceTiles = new Set();
-  Object.keys(DROP_GOALS).forEach((k) => {
-    const goal = DROP_GOALS[k];
-    const close = [0, 1, 2].filter((x) => { const c = (d.prog && d.prog[k] && d.prog[k][x]) || 0; return c > 0 && goal - c <= 2; });
-    if (close.length >= 2 && !doneSet.has(+k)) raceTiles.add(+k);
-  });
   return (
     <section className="tcard" style={{ '--tc': tm.color }}>
       <header className="tcard-head">
+        {place && <span className="place-badge" style={{ borderColor: tm.color, color: tm.color }}>{place}</span>}
         <img className="tcard-img" src={asset(tm.img)} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div>
           <h3 style={{ color: tm.color }}>{tm.name}</h3>
@@ -84,7 +77,7 @@ export function TeamBoardCard({ d, ti, doneSet, onTile, ehbTotal, flashTiles }) 
         </div>
       </header>
       {near.length > 0 && <div className="linewatch">🎯 Close to a line: {near.slice(0, 3).map((L) => `${L.name} (${L.missing.length} away)`).join(' · ')}</div>}
-      <Board doneSet={doneSet} onTile={onTile} flashTiles={flashTiles} hotTiles={hotTiles} raceTiles={raceTiles} />
+      <Board doneSet={doneSet} onTile={onTile} flashTiles={flashTiles} />
     </section>
   );
 }
@@ -108,6 +101,9 @@ export function TileModal({ d, idx, doneSets, cutoff, facs, onClose, onPlayer })
   if (idx == null) return null;
   const t = TILES[idx];
   const who = whoGot(d, idx, cutoff);
+  const ts = d.TILESTATS && d.TILESTATS[idx];
+  const kcOf = {};
+  if (ts && ts.top) ts.top.forEach((g) => { kcOf[g[0]] = g[2]; });
   return (
     <div className="backdrop" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={t.t} onClick={(e) => e.stopPropagation()}>
@@ -140,10 +136,29 @@ export function TileModal({ d, idx, doneSets, cutoff, facs, onClose, onPlayer })
               <button className="linklike" onClick={() => onPlayer && onPlayer(r.name)} style={{ color: TEAMS[r.ti] ? TEAMS[r.ti].color : undefined }}>{r.name}</button>
               <span> — {r.item}{r.n > 1 ? ' ×' + r.n : ''}</span>
               {r.t ? <span className="mut"> · {fmtTime(r.t, true)}</span> : null}
-              {r.img && <img className="shot-thumb" src={asset(r.img)} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(r.img) }))} />}
+              {kcOf[r.name] != null && ts ? <span className="mut"> · {fmt(kcOf[r.name])} {ts.u}</span> : null}
+              {r.img && <img className="shot-thumb" src={thumbOf(r.img)} data-full={asset(r.img)} onError={thumbFallback} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(r.img) }))} />}
             </li>
           ))}
         </ul>
+        {ts && ts.top && ts.top.length > 0 && (
+          <>
+            <h4 className="m-sub">Top grinders</h4>
+            <ul className="who-list">
+              {ts.top.map((g, i) => {
+                const p = (d.PEOPLE || []).find((x) => x.n === g[0]);
+                return (
+                  <li key={i}>
+                    {p && p.av && <img className="item-ico" src={asset(p.av)} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+                    <button className="linklike" onClick={() => onPlayer && onPlayer(g[0])} style={{ color: TEAMS[g[1]] ? TEAMS[g[1]].color : undefined }}>{g[0]}</button>
+                    <span> — {fmt(g[2])} {ts.u}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mut small">Source: {ts.u === 'drops' ? 'clan drop logs (no Wise Old Man metric for this tile)' : 'Wise Old Man, gains since the bingo started'}</p>
+          </>
+        )}
       </div>
     </div>
   );
@@ -165,17 +180,10 @@ export function Lightbox() {
     return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; };
   }, [src]);
   if (!src) return null;
-  const copy = async () => {
-    try {
-      const r = await fetch(src); const b = await r.blob();
-      await navigator.clipboard.write([new ClipboardItem({ [b.type]: b })]);
-    } catch { window.open(src, '_blank'); }
-  };
   return (
     <div className="lightbox" onClick={() => setSrc(null)}>
       <img src={src} alt="Drop screenshot" />
       <div className="lb-bar" onClick={(e) => e.stopPropagation()}>
-        <button onClick={copy}>⧉ Copy picture</button>
         <a href={src} target="_blank" rel="noopener">Open full size</a>
         <button onClick={() => setSrc(null)}>Close</button>
       </div>
@@ -185,7 +193,7 @@ export function Lightbox() {
 
 export function ShotImg({ s, cls = 'shot-thumb' }) {
   if (!s.img) return null;
-  return <img className={cls} src={asset(s.img)} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(s.img) }))} />;
+  return <img className={cls} src={thumbOf(s.img)} data-full={asset(s.img)} onError={thumbFallback} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(s.img) }))} />;
 }
 
 export function ErrorBoundary({ children, label }) {

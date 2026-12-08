@@ -4,10 +4,10 @@
 // table. Progress is the visitor's own, kept in localStorage.
 const KEY = 'rw-stats';
 export const STAT_DEFS = [
-  { id: 'attack', name: 'Attack', icon: '⚔️' },
-  { id: 'strength', name: 'Strength', icon: '💪' },
-  { id: 'defence', name: 'Defence', icon: '🛡️' },
-  { id: 'hitpoints', name: 'Hitpoints', icon: '❤️' },
+  { id: 'attack', name: 'Attack', icon: '⚔️', img: 'icon-attack.png' },
+  { id: 'strength', name: 'Strength', icon: '💪', img: 'icon-strength.png' },
+  { id: 'defence', name: 'Defence', icon: '🛡️', img: 'icon-defence.png' },
+  { id: 'hitpoints', name: 'Hitpoints', icon: '❤️', img: 'icon-hitpoints.png' },
 ];
 
 const TABLE = [0];
@@ -48,7 +48,7 @@ function addXp(id, amount) {
   const after = levelForXp(state.xp[id]);
   if (after > before) {
     const def = STAT_DEFS.find((s) => s.id === id);
-    window.dispatchEvent(new CustomEvent('rw-toast', { detail: { title: `🎆 ${def.name} level ${after}!`, sub: `Your ${def.name} XP keeps climbing as you attack.` } }));
+    window.dispatchEvent(new CustomEvent('rw-levelup', { detail: { skill: id, name: def.name, lvl: after } }));
   }
 }
 

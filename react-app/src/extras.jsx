@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { TILES, TEAMS, DROP_GOALS, START, END } from './config.js';
-import { asset, compact, fmt, fmtTime, pointsFor, tileProgress } from './lib.js';
+import { asset, compact, fmt, fmtTime, pointsFor, thumbFallback, thumbOf, tileProgress } from './lib.js';
 import { TileIcon, ShotImg } from './components.jsx';
 
 /* ---------- Live Feed (extra) ---------- */
@@ -25,7 +25,7 @@ export function FeedView({ d, onTile }) {
         {shown.length === 0 && <p className="mut">Nothing logged yet — drops and screenshots will show up here as they happen.</p>}
         <ul className="strip-list">
           {shown.slice(0, 120).map((r, i) => (
-            <li key={i}><span className="mut">{fmtTime(r.t, true)}</span> <span>{r.kind}</span> <button className="linklike" style={{ color: TEAMS[r.ti] ? TEAMS[r.ti].color : undefined }} onClick={() => r.tile != null && onTile(r.tile)}>{r.txt}</button>{r.img && <img className="shot-thumb" src={asset(r.img)} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(r.img) }))} />}</li>
+            <li key={i}><span className="mut">{fmtTime(r.t, true)}</span> <span>{r.kind}</span> <button className="linklike" style={{ color: TEAMS[r.ti] ? TEAMS[r.ti].color : undefined }} onClick={() => r.tile != null && onTile(r.tile)}>{r.txt}</button>{r.img && <img className="shot-thumb" src={thumbOf(r.img)} data-full={asset(r.img)} onError={thumbFallback} alt="screenshot" loading="lazy" onClick={() => window.dispatchEvent(new CustomEvent('rw-shot', { detail: asset(r.img) }))} />}</li>
           ))}
         </ul>
       </section>
@@ -77,9 +77,12 @@ export function CompareView({ d, doneSets, onTile }) {
 }
 
 /* ---------- Player Spotlight (extra) ---------- */
-export function PlayerView({ d, name, setName, onTile }) {
+export function PlayerView({ d, wom, name, setName, onTile }) {
   const people = d.PEOPLE || [];
   const person = people.find((p) => p.n === name) || people[0];
+  const [pq, setPq] = useState('');
+  const [pTeam, setPTeam] = useState(null);
+  const touchX = React.useRef(null);
   const shots = person ? d.shots.filter((s) => s.p === person.n || s.p === person.r) : [];
   const claims = person ? d.claims.filter((c) => c.player === person.n || c.player === person.r) : [];
   const heat = person ? (d.HEAT.players || []).find((p) => p.n.toLowerCase() === person.n.toLowerCase() || p.n.toLowerCase() === (person.r || '').toLowerCase()) : null;
@@ -94,10 +97,37 @@ export function PlayerView({ d, name, setName, onTile }) {
   if (!person) return <section className="tcard"><p className="mut">No player data.</p></section>;
   return (
     <div className="view-enter">
+      <input className="search" placeholder="Search a player…" value={pq} onChange={(e) => setPq(e.target.value)} aria-label="Search players" />
       <div className="tabs-row wrap">
-        {people.map((p, i) => <button key={i} className={'tabbtn small' + (p.n === person.n ? ' on' : '')} style={{ '--tc': TEAMS[p.tm].color }} onClick={() => setName(p.n)}>{p.n}</button>)}
+        <button className={'tabbtn small' + (pTeam === null ? ' on' : '')} onClick={() => setPTeam(null)}>All teams</button>
+        {TEAMS.map((t, ti) => <button key={ti} className={'tabbtn small' + (pTeam === ti ? ' on' : '')} style={{ '--tc': t.color }} onClick={() => setPTeam(pTeam === ti ? null : ti)}>{ti === 2 ? '2B' : t.name}</button>)}
       </div>
-      <section className="tcard" style={{ '--tc': TEAMS[person.tm].color }}>
+      {TEAMS.map((t, ti) => {
+        if (pTeam !== null && pTeam !== ti) return null;
+        const mates = people.filter((p) => p.tm === ti && (!pq || p.n.toLowerCase().includes(pq.toLowerCase()) || (p.r || '').toLowerCase().includes(pq.toLowerCase())));
+        if (!mates.length) return null;
+        return (
+          <div key={ti} className="pick-group">
+            <div className="pick-team" style={{ color: t.color }}>{t.name}</div>
+            <div className="pick-grid">
+              {mates.map((p, i) => (
+                <button key={i} className={'pick-face' + (p.n === person.n ? ' on' : '')} onClick={() => { setName(p.n); document.getElementById('profile-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} title={p.n}>
+                  <img src={p.av} alt="" loading="lazy" style={{ borderColor: t.color }} />
+                  <span>{p.n}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      <section className="tcard" id="profile-card" style={{ '--tc': TEAMS[person.tm].color }}
+        onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => { if (touchX.current == null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) < 60) return; const idx = people.findIndex((p) => p.n === person.n); const nxt = people[(idx + (dx < 0 ? 1 : people.length - 1)) % people.length]; if (nxt) setName(nxt.n); }}>
+        <div className="prof-nav">
+          <button className="prof-arrow" aria-label="Previous player" onClick={() => { const idx = people.findIndex((p) => p.n === person.n); const prv = people[(idx + people.length - 1) % people.length]; if (prv) setName(prv.n); }}>‹</button>
+          <span className="mut small">{people.findIndex((p) => p.n === person.n) + 1} / {people.length}</span>
+          <button className="prof-arrow" aria-label="Next player" onClick={() => { const idx = people.findIndex((p) => p.n === person.n); const nxt = people[(idx + 1) % people.length]; if (nxt) setName(nxt.n); }}>›</button>
+        </div>
         <div className="spot-head">
           <img className="spot-av" src={person.av} alt="" />
           <div>
@@ -108,8 +138,11 @@ export function PlayerView({ d, name, setName, onTile }) {
             {person.t === -1 && <div className="mut">Resting at Lumbridge</div>}
           </div>
         </div>
+        {(() => { const wr = (wom || []).find((p) => p.name === person.n) || (wom || []).find((p) => p.name === person.r) || (wom || []).find((p) => p.name.toLowerCase() === person.n.toLowerCase() || p.name.toLowerCase() === (person.r || '').toLowerCase()); if (!wr) return null; return <p>EHB: <b>{wr.ehb.toFixed(2)}</b> · EHP: <b>{wr.ehp.toFixed(2)}</b> · XP gained: <b>{fmt(wr.xp)}</b></p>; })()}
         {heat && <p>XP this week: <b>{fmt(heat.g.reduce((x, y) => x + y, 0))}</b> — best day {(d.HEAT.days || [])[heat.g.indexOf(Math.max(...heat.g))] || ''} ({compact(Math.max(...heat.g))})</p>}
         {grind.length > 0 && <><h4>Top grinds</h4><div className="chips">{grind.slice(0, 6).map((g, i) => <button key={i} className="mini-tile" onClick={() => onTile(g.tile)}><TileIcon idx={g.tile} size={20} />{TILES[g.tile].t}: {fmt(g.v)} {g.u}</button>)}</div></>}
+        {(() => { const bk = d.BOSSKC || {}; const brows = bk[person.n] || bk[person.r] || bk[Object.keys(bk).find((k) => k.toLowerCase() === person.n.toLowerCase() || k.toLowerCase() === (person.r || '').toLowerCase())] || []; if (!brows.length) return null; const totE = brows.reduce((a, r) => a + (r[2] || 0), 0); const totK = brows.reduce((a, r) => a + r[1], 0); return (<><h4>Bossing this bingo</h4><table className="tbl boss-tbl"><thead><tr><th>Boss</th><th>KC</th><th>EHB</th></tr></thead><tbody>{brows.map((r, i) => <tr key={i}><td>{r[0]}</td><td>{fmt(r[1])}</td><td>{r[2] != null ? r[2].toFixed(2) : '—'}</td></tr>)}<tr className="boss-total"><td>Total</td><td>{fmt(totK)}</td><td>{totE.toFixed(2)}</td></tr></tbody></table><p className="mut small">EHB uses Wise Old Man's rates for the account type. A dash means Wise Old Man gives that boss no EHB rate.</p></>); })()}
+        {(() => { const wr = (wom || []).find((p) => p.name === person.n) || (wom || []).find((p) => p.name === person.r) || (wom || []).find((p) => p.name.toLowerCase() === person.n.toLowerCase() || p.name.toLowerCase() === (person.r || '').toLowerCase()); if (!wr) return null; const SN = [['slayer', 'Slayer'], ['sailing', 'Sailing'], ['crafting', 'Crafting'], ['fishing', 'Fishing'], ['runecrafting', 'Runecrafting'], ['firemaking', 'Firemaking'], ['hunter', 'Hunter']]; const srows = SN.map(([m, n]) => ({ n, xp: wr.metric(m), ehp: (wr.ehpParts || {})[m] || 0 })).filter((r) => r.xp > 0).sort((a, b) => b.xp - a.xp); if (!srows.length) return null; const totXp = srows.reduce((a, r) => a + r.xp, 0); return (<><h4>Skilling this bingo</h4><table className="tbl boss-tbl"><thead><tr><th>Skill</th><th>XP</th><th>EHP</th></tr></thead><tbody>{srows.map((r, i) => <tr key={i}><td>{r.n}</td><td>{fmt(r.xp)}</td><td>{r.ehp.toFixed(2)}</td></tr>)}<tr className="boss-total"><td>Total (7 bingo skills)</td><td>{fmt(totXp)}</td><td>{wr.ehp.toFixed(2)}</td></tr></tbody></table><p className="mut small">EHP counts only the 7 bingo skills, at Wise Old Man's rates for the account type.</p></>); })()}
         {person.rt && person.rt.length > 1 && <><h4>Today's tour</h4><p className="mut">{[...new Set(person.rt)].map((t) => TILES[t].t).join(' → ')}</p><p className="mut">Stops travelled today: <b>{person.rt.length}</b></p></>}
       </section>
       <div className="grid2">
