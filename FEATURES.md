@@ -2,9 +2,10 @@
 
 Map of this repository: a bingo event tracker for a Fall Bingo event,
 published as a static site. This repo holds the production build
-(the compiled app plus its media files), not the app source. There is
-no `package.json` and no build step here; the bundle in `assets/` is
-what gets served.
+(the compiled app plus its media files) and, since 2026-12-23, the app
+source as well (see App source). There is no `package.json` and no
+build step at the repository root; the bundle in `assets/` is what
+gets served. The build step lives in `react-app/`.
 
 ## Page
 
@@ -19,6 +20,27 @@ what gets served.
   file, and some drop and proof images are loaded from that site too.
   Those paths (for example `assets/shots/…` inside the bundle) are
   remote by design and are not files in this repo.
+
+## App source
+
+- `react-app/` — the app source, on `main`. It lived only on the
+  branch `rescue/box-rw-react-20261207` until 2026-12-23; `main` is
+  its home now, because the next bingo runs on this repo. The rescue
+  branch is kept as-is.
+  - `react-app/src/` — the application code (React components, views,
+    config, data loading).
+  - `react-app/scripts/` — build and check scripts (`parity.mjs`,
+    `icons-check.mjs`, `sealegs.py`). The copy of `sealegs.py` on
+    `main` uses paths relative to `react-app/`; the rescue branch copy
+    still carries the original machine paths.
+  - `react-app/public/` — static files copied into the build output.
+  - `react-app/package.json`, `package-lock.json`, `vite.config.js`,
+    `index.html`, `README.md` — build setup and the source page.
+- Not landed on `main`: `react-app/dist/` (build output; the served
+  copy already sits at this repo's root), `react-app/style-match-shots/`
+  (working screenshots), and the working papers `MOBILE-AUDIT.md`,
+  `PARITY.md` and `STYLE-MATCH.md`. Those stay on
+  `rescue/box-rw-react-20261207` only.
 
 ## Media folders
 
