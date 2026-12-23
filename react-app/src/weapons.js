@@ -173,7 +173,7 @@ function clawsRolls(w) {
 }
 
 // --- Specials ----------------------------------------------------------------
-// No bar to charge (Gavin cut it): a special just happens sometimes,
+// No bar to charge (it was cut): a special just happens sometimes,
 // like a lucky spec out of nowhere — the max-hit pattern fires and
 // the target's onBatch hears wasSpec.
 let specUsedFlag = false;

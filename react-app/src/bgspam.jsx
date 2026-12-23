@@ -34,11 +34,11 @@ const PHRASES = [
   ['pk team forming at the ditch', 'flash1'], ['pot tob', 'plain'],
   ['do a flip', 'wave'], ['selling gf, slightly used', 'plain'],
   ['pleae', 'shake'],
-  // From the clan-chat spam screenshot Gavin sent (names blacked out there too).
+  // From a clan-chat spam screenshot (names blacked out there too).
   ['Turn your DDS into a D Long', 'flash2'], ['Onlyfans | ████', 'glow1'],
   ['Find out why Mod ████ Risked it ALL', 'shake'],
   ['Thank You For Your Attention To This Matter!', 'wave'],
-  // Iconic lines Gavin approved from the research list (Nov 16).
+  // Iconic lines approved from the research list (Nov 16).
   ['sell full blk g 400k', 'flash2'], ['fishing level?', 'plain'],
   ['see you in f2p wildy', 'glow1'], ['omg zezima', 'flash3'],
   ['free gem cutting', 'plain'], ['will dance for gp', 'wave'],

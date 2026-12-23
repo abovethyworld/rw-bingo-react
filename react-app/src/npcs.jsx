@@ -5,7 +5,7 @@ import { unlock } from './funlog.js';
 let petRolled = false;
 
 // Attackable NPCs and the clickable title, replacing the old training
-// dummy at Gavin's direction (Nov 16): a Varrock guard (the wiki Guard
+// dummy as directed (Nov 16): a Varrock guard (the wiki Guard
 // page's Varrock variant), the Lumbridge man, a cow and a goblin. The
 // cow idles and the guard does the crab dance. On wide screens they stand in
 // fixed rails down the left and right edges; on anything narrower they
@@ -235,7 +235,7 @@ const NPCS = [
 // rw-ko-maggotking), and each boss KO rolls 1/12 for a Maggot King
 // unique. A drop fires the collection log popup (App's ClogDrop) with
 // the KC and the luck percentile. Choco's picture is his Discord
-// avatar (a clown photo card was tried Nov 17; Gavin sent it back).
+// avatar (a clown photo card was tried Nov 17 and sent back).
 const CHOCO_RATE = 1 / 12;
 const CHOCO_DROPS = ['Elder venator fang', 'Crimson kisten'];
 

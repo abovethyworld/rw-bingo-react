@@ -106,13 +106,13 @@ h2{font-size:19px;margin:0 0 12px;font-weight:900} h4{margin:14px 0 6px}
 .cell.hot{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 10px rgba(245,197,66,.35)}
 .linewatch{font-size:12.5px;font-weight:800;color:var(--gold);margin:2px 0 8px}
 .hero-clocks{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:800;color:var(--mut);margin-top:3px}
-/* Day line + clocks live ON the banner photo now (Gavin's ask), as
+/* Day line + clocks live ON the banner photo now (by request), as
    dark pills over the top corners of the art. */
 .banner-box{position:relative;max-width:600px;margin:0 auto}
 .hero-overlay{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none;z-index:6}
 .hero-pill{background:rgba(5,8,15,.74);border:1px solid rgba(255,255,255,.22);color:#ffe9b0;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;white-space:nowrap}
 /* The Proof / Rules / This-is-me / Fun-log row rides inside the
-   sticky nav bar so it travels with you (Gavin's ask). */
+   sticky nav bar so it travels with you (by request). */
 .tabs .hero-btns{flex-basis:100%;margin-top:8px;justify-content:space-between;width:100%;max-width:700px;margin-left:auto;margin-right:auto}
 @media (max-width:520px){ .hero-pill{font-size:10.5px;padding:3px 8px} .hero-overlay{top:6px;left:6px;right:6px} }
 .note-bar.since{background:#14331f;border-color:#2c6e43;color:#c9f2d4}
@@ -702,7 +702,7 @@ body{overflow-x:clip}
    the default skin is untouched. */
 body.blue-theme{--bg:#01112b;--card:#021f45;--card2:#042e5c;--line:#053e73;--hair:rgba(5,62,115,.45);--ink:#dff0f5;--txt:#dff0f5;--mut:#85bfd6;--mut2:#3e8fb8;--acc:#3e8fb8;--acc2:#85bfd6;--gold:#fbbf24;--tile:#042e5c;--tileline:#053e73;font-family:"Outfit","Segoe UI",system-ui,sans-serif}
 body.blue-theme .page{max-width:1280px}
-/* Gavin's ruling (Nov 16): the meme collage background STAYS, even in
+/* Ruling (Nov 16): the meme collage background STAYS, even in
    the demo skin. The spam layer stays as it is on the live site too. */
 body.blue-theme h2{font-weight:700}
 body.blue-theme .note-bar,body.blue-theme .tcard,body.blue-theme .proof-card,body.blue-theme .chase-card,body.blue-theme .logcard,body.blue-theme .board,body.blue-theme .statsbar{border-radius:10px;box-shadow:none}
